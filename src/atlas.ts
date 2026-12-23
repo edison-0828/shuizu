@@ -329,7 +329,7 @@ export class Atlas {
           active ? navy : tone,
         );
       });
-    } else txt(c, "海风水族馆  ·  主缸常驻", 202, 308, 15, gold);
+    } else txt(c, "我的水族世界  ·  主缸常驻", 202, 308, 15, gold);
     panel(c, 12, 339, 381, 105, paper, "#d9a049");
     txt(
       c,
@@ -356,7 +356,7 @@ export class Atlas {
       navy,
     );
     txt(c, "出没海域", 56, 414, 13, navy);
-    if (guest) txt(c, "海风水族馆主缸 · 不可捕捉", 238, 414, 14, navy);
+    if (guest) txt(c, "我的水族世界主缸 · 不可捕捉", 238, 414, 14, navy);
     else
       e.zones.forEach((z, j) => {
         panel(c, 96 + j * 143, 397, 132, 35, "#134867");

@@ -2668,7 +2668,13 @@
       step(c2, L, 7, 821, 43, "#052241dc", 4);
       step(c2, L, 695, 821, 25, "#051a35dc", 3);
     }
-    text("\u6D77\u98CE\u6C34\u65CF\u9986", l + w / 2, 51, 24, brass);
+    text(
+      "\u6211\u7684\u6C34\u65CF\u4E16\u754C",
+      l + w / 2,
+      51,
+      Math.min(24, Math.floor((w - 12) / 6)),
+      brass
+    );
     text(theme.name, L + 102, 28, 21, theme.light);
     text("\u5C55\u7F38 " + h.size.tanks + " / " + h.limit, L + 301, 28);
     text("\u5728\u5C55 " + h.size.fish + " / " + h.size.space + " \u5C3E", L + 497, 28);
@@ -9911,7 +9917,7 @@
     c2.save();
     box(c2, 0, 0, 405, 720, "#05142bc9");
     frame3(c2, 13, 30, 379, 653, gold3, "#103559");
-    label(c2, "\u6D77\u98CE\u6C34\u65CF\u9986", 202, 70, 23, cream);
+    label(c2, "\u6211\u7684\u6C34\u65CF\u4E16\u754C", 202, 70, 23, cream);
     step(c2, 314, 53, 57, 33, navy6, 4);
     label(c2, "\u5173\u95ED", 343, 70, 14, aqua4);
     step(c2, 31, 99, 343, 116, navy6, 5);
@@ -12120,7 +12126,7 @@
             active ? navy7 : tone
           );
         });
-      } else txt(c2, "\u6D77\u98CE\u6C34\u65CF\u9986  \xB7  \u4E3B\u7F38\u5E38\u9A7B", 202, 308, 15, gold5);
+      } else txt(c2, "\u6211\u7684\u6C34\u65CF\u4E16\u754C  \xB7  \u4E3B\u7F38\u5E38\u9A7B", 202, 308, 15, gold5);
       panel4(c2, 12, 339, 381, 105, paper, "#d9a049");
       txt(
         c2,
@@ -12147,7 +12153,7 @@
         navy7
       );
       txt(c2, "\u51FA\u6CA1\u6D77\u57DF", 56, 414, 13, navy7);
-      if (guest) txt(c2, "\u6D77\u98CE\u6C34\u65CF\u9986\u4E3B\u7F38 \xB7 \u4E0D\u53EF\u6355\u6349", 238, 414, 14, navy7);
+      if (guest) txt(c2, "\u6211\u7684\u6C34\u65CF\u4E16\u754C\u4E3B\u7F38 \xB7 \u4E0D\u53EF\u6355\u6349", 238, 414, 14, navy7);
       else
         e.zones.forEach((z, j) => {
           panel4(c2, 96 + j * 143, 397, 132, 35, "#134867");

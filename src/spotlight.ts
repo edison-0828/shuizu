@@ -70,7 +70,7 @@ export function showReport(c: C, g: Game) {
   c.save();
   box(c, 0, 0, 405, 720, "#05142bc9");
   frame(c, 13, 30, 379, 653, gold, "#103559");
-  label(c, "海风水族馆", 202, 70, 23, cream);
+  label(c, "我的水族世界", 202, 70, 23, cream);
   step(c, 314, 53, 57, 33, navy, 4);
   label(c, "关闭", 343, 70, 14, aqua);
   step(c, 31, 99, 343, 116, navy, 5);

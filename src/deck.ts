@@ -78,7 +78,13 @@ export function deck(
     step(c, L, 7, 821, 43, "#052241dc", 4);
     step(c, L, 695, 821, 25, "#051a35dc", 3);
   }
-  text("海风水族馆", l + w / 2, 51, 24, brass);
+  text(
+    "我的水族世界",
+    l + w / 2,
+    51,
+    Math.min(24, Math.floor((w - 12) / 6)),
+    brass,
+  );
   text(theme.name, L + 102, 28, 21, theme.light);
   text("展缸 " + h.size.tanks + " / " + h.limit, L + 301, 28);
   text("在展 " + h.size.fish + " / " + h.size.space + " 尾", L + 497, 28);
