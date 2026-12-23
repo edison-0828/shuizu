@@ -5,6 +5,7 @@
     "typescript": "^7.1.2"
   },
   "scripts": {
+    "test": "node tests/run.cjs",
     "build": "tsc && esbuild src/main.ts --bundle --outfile=game.js"
   }
 }

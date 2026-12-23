@@ -1,3 +1,4 @@
+import { bottomDweller, fixedShell } from "./life/registry";
 import { clamp, type Fish } from "./shoal";
 import { baseId, entries } from "./catalog";
 import { whalePose } from "./patrol";
@@ -153,7 +154,14 @@ export class Feeding {
       s.target = null;
       let best = Infinity;
       for (const p of this.food) {
-        if (p.age < 0.15 || p.y > (small ? 448 : 545)) continue;
+        if (
+          small &&
+          bottomDweller(baseId((f as Fish).k)) &&
+          (p.y < 364 ||
+            (fixedShell(baseId((f as Fish).k)) && abs(x - p.x) * ratio > 42))
+        )
+          continue;
+        if (p.age < 0.15 || p.y > (small ? 472 : 545)) continue;
         let d = hypot((x - p.x) * ratio, y - p.y);
         for (const o of group)
           if (this.states.get(o)?.target === p) d += small ? 42 : 15;
@@ -165,20 +173,24 @@ export class Feeding {
     }
     const p = s.target;
     if (!p) return;
-    if (p.y > (small ? 450 : 550)) {
+    if (p.y > (small ? 480 : 550)) {
       s.target = null;
       return;
     }
     const dx = (p.x - x) * ratio,
       dy = p.y - y,
       dist = hypot(dx, dy) || 0.001;
-    const radius = small ? min(1.48, ratio * 1.04) * 28 * (f as Fish).size : 7;
+    const radius = small
+      ? min(1.48, ratio * 1.04) * 28 * (f as Fish).size * (f as Fish).density
+      : 7;
     const threshold = small ? 10 : 5;
     const toward = dx * f.face;
     // Let the last few pixels travel to the mouth after the fish turns to face the food.
     if (
       dist < radius + threshold &&
-      (toward >= -3 || dist < threshold) &&
+      ((small && bottomDweller(baseId((f as Fish).k))) ||
+        toward >= -3 ||
+        dist < threshold) &&
       dy < radius * 0.8 + threshold
     ) {
       this.bite(s, p, x, f);
@@ -291,7 +303,9 @@ export function drawFood(
         small = !water.main;
       const cx = small ? 28.35 + 0.86 * f.x : f.x,
         cy = small ? 122.4 + (f.y - 135) * 1.735 : f.y;
-      const dist = small ? (f as Fish).size * 27 * min(1.48, w / 390) : 7;
+      const dist = small
+        ? (f as Fish).size * (f as Fish).density * 27 * min(1.48, w / 390)
+        : 7;
       const u = a / 0.16,
         blend = u * u * (3 - 2 * u);
       const mx = (cx * w) / 405 + cos(f.pitch) * f.face * dist,

@@ -1,8 +1,18 @@
+import { Archive } from "./life/archive";
+import { bottomDweller } from "./life/registry";
 import { face } from "./fishing/cardArt";
 import { discovered, quality, ranks } from "./fishing/prize";
 import { sampleSwim } from "./swim";
 import { ornament } from "./garden";
-import { entries, total, seas, speciesCount } from "./catalog";
+import {
+  entries,
+  total,
+  morphs,
+  accents,
+  kinds,
+  seas,
+  speciesCount,
+} from "./catalog";
 import { Fish } from "./shoal";
 import { paintFish } from "./fishArt";
 import { whale } from "./whale";
@@ -16,6 +26,15 @@ const icons = entries.map((_, i) => {
   return f;
 });
 type C = CanvasRenderingContext2D;
+// Stagger the thumbnails over four frames. The large preview always runs at full speed.
+const previews = Array.from({ length: 12 }, () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 172;
+  canvas.height = 100;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(2, 2);
+  return { canvas, ctx, kind: -1, frame: -1 };
+});
 const navy = "#071f42",
   paper = "#fff0c6",
   gold = "#ffce62",
@@ -65,23 +84,34 @@ export function region(c: C, zone: number, time: number) {
 export class Atlas {
   page: "closed" | "book" | "map" = "closed";
   card = false;
+  shelf = 0;
   index = 0;
-  rare = false;
+  archive = new Archive();
+  morph = 0;
+  get rare() {
+    return this.morph > 0;
+  }
   model = new Fish(0, 172, 236, 1);
   constructor(private g: Game) {
     this.model.size = 1;
   }
   select(i: number) {
     this.index = i;
-    if (i === total) this.rare = false;
-    this.model = new Fish(i + (this.rare ? total : 0), 172, 236, 1);
+    if (i < total) this.shelf = Math.floor(i / 12);
+    if (i === total) this.morph = 0;
+    this.model = new Fish(i + this.morph * total, 172, 236, 1);
     this.model.size = 1;
+    if (bottomDweller(i)) this.model.y = 320;
   }
   step(dt: number) {
     if (this.page === "book" && this.index !== total)
       this.model.update(dt, [this.model], false, () => {});
   }
   close() {
+    if (this.archive.open) {
+      this.archive.open = false;
+      return;
+    }
     if (this.card) {
       this.card = false;
       return;
@@ -93,6 +123,7 @@ export class Atlas {
       this.card = false;
       return;
     }
+
     if (
       this.page === "book" &&
       this.index !== total &&
@@ -115,11 +146,11 @@ export class Atlas {
       return;
     }
     if (y < 65 && x > 303) {
-      this.select(this.index === total ? 0 : total);
+      this.select(this.index === total ? this.shelf * 12 : total);
       return;
     }
     if (y >= 284 && y < 333 && this.index !== total) {
-      this.rare = x > 202;
+      this.morph = Math.max(0, Math.min(3, Math.floor((x - 12) / 96)));
       this.select(this.index);
       return;
     }
@@ -131,7 +162,8 @@ export class Atlas {
     }
     const col = Math.floor((x - 12) / 96),
       row = Math.floor((y - 459) / 78);
-    if (row >= 0 && row < 3 && col >= 0 && col < 4) this.select(row * 4 + col);
+    if (row >= 0 && row < 3 && col >= 0 && col < 4)
+      this.select(this.shelf * 12 + row * 4 + col);
   }
   render(c: C) {
     const g = this.g,
@@ -144,7 +176,7 @@ export class Atlas {
     txt(c, "‹ 展厅", 48, 33, 15, navy);
     if (this.page === "map") {
       txt(c, "选择海域", 203, 35, 21);
-      txt(c, "每片海域都有专属鱼种和稀有花色", 202, 91, 14, aqua);
+      txt(c, "每片海域都有专属物种和稀有花色", 202, 91, 14, aqua);
       seas.forEach((name, z) => {
         const y = 132 + 165 * z;
         panel(
@@ -160,7 +192,8 @@ export class Atlas {
         txt(c, "出发  ›", 339, y + 28, 16, gold);
         const ids = entries
           .map((e, i) => (e.zones.includes(z) ? i : -1))
-          .filter((i) => i >= 0);
+          .filter((i) => i >= 0)
+          .slice(0, 6);
         ids.forEach((id, j) => {
           const f = icons[id];
           f.k = id;
@@ -191,14 +224,17 @@ export class Atlas {
     }
     txt(c, "海洋图鉴", 202, 33, 21);
     panel(c, 313, 14, 80, 38, gold);
-    txt(c, guest ? "鱼种" : "鲸鲨", 353, 33, 15, navy);
+    txt(c, guest ? "物种" : "鲸鲨", 353, 33, 15, navy);
     txt(
       c,
-      "鱼种  " +
+      "物种  " +
         speciesCount(s) +
-        " / 12     ·     稀有花色  " +
-        s.slice(total).filter(Boolean).length +
-        " / 12",
+        " / " +
+        total +
+        "     ·     花色  " +
+        s.filter(Boolean).length +
+        " / " +
+        kinds.length,
       202,
       75,
       14,
@@ -218,18 +254,27 @@ export class Atlas {
       whale(c, t, true);
     } else {
       let f = this.model;
+      const bed = bottomDweller(this.index);
+      if (bed) {
+        c.fillStyle = "#07184466";
+        c.beginPath();
+        c.ellipse(202 + (f.x - 202) * 0.47, 167, 52, 5, 0, 0, Math.PI * 2);
+        c.fill();
+      }
       paintFish(
         c,
         f,
         202 + (f.x - 202) * 0.47,
-        93 + (f.y - 232) * 0.16,
-        this.index === 6
-          ? 2.45
-          : this.index === 8
-            ? 2.75
-            : this.index === 10
-              ? 2.86
-              : 3.22,
+        bed ? 132 + (f.y - 320) * 0.67 : 93 + (f.y - 232) * 0.11,
+        this.index >= 12
+          ? 2.84
+          : this.index === 6
+            ? 2.45
+            : this.index === 8
+              ? 2.75
+              : this.index === 10
+                ? 2.86
+                : 3.22,
       );
     }
     c.restore();
@@ -261,29 +306,39 @@ export class Atlas {
       );
     }
     if (!guest) {
-      for (let j = 0; j < 2; j++) {
-        const active = !!j === this.rare;
+      morphs.forEach((name, j) => {
+        const active = j === this.morph,
+          x = 13 + j * 96,
+          tone = accents[j],
+          owned = s[this.index + j * total];
         panel(
           c,
-          14 + j * 191,
+          x,
           289,
-          186,
+          91,
           39,
-          active ? gold : "#183e61",
+          active ? tone : "#183e61",
           active ? "#fff1bc" : "#38698a",
         );
         txt(
           c,
-          j ? "✦ " + e.alt + " · 稀有" : "原色",
-          107 + j * 191,
+          (owned ? "✓ " : "") + name,
+          x + 45,
           309,
           15,
-          active ? navy : paper,
+          active ? navy : tone,
         );
-      }
+      });
     } else txt(c, "海风水族馆  ·  主缸常驻", 202, 308, 15, gold);
     panel(c, 12, 339, 381, 105, paper, "#d9a049");
-    txt(c, guest ? "鲸鲨" : e.name, 86, 359, 19, navy);
+    txt(
+      c,
+      guest ? "鲸鲨" : this.morph === 1 ? e.alt + "·" + e.name : e.name,
+      106,
+      359,
+      this.morph === 1 ? 16 : 19,
+      navy,
+    );
     txt(
       c,
       guest ? "观赏限定" : "No. " + String(this.index + 1).padStart(2, "0"),
@@ -307,10 +362,11 @@ export class Atlas {
         panel(c, 96 + j * 143, 397, 132, 35, "#134867");
         txt(c, seas[z] + "  ›", 162 + j * 143, 415, 14, aqua);
       });
-    entries.forEach((e, i) => {
+    entries.slice(12 * this.shelf, 12 * this.shelf + 12).forEach((e, j) => {
+      const i = j + this.shelf * 12;
       const x = 14 + (i % 4) * 96,
-        y = 460 + Math.floor(i / 4) * 78;
-      const known = s[i] || s[i + total],
+        y = 460 + Math.floor(j / 4) * 78;
+      const known = morphs.some((_, m) => s[i + m * total]),
         active = i === this.index;
       panel(
         c,
@@ -321,29 +377,26 @@ export class Atlas {
         active ? "#205878" : "#112e50",
         active ? gold : "#305573",
       );
-      let f = icons[i];
-      f.k = i + (this.rare ? total : 0);
-      sampleSwim(f, t, 1, i);
-      paintFish(c, f, x + 45, y + 27, 0.94);
+      const f = icons[i],
+        thumb = previews[j],
+        kind = i + this.morph * total,
+        frame = Math.floor(t * 15 + (j % 4) / 4);
+      if (thumb.kind !== kind || thumb.frame !== frame) {
+        thumb.frame = frame;
+        thumb.kind = kind;
+        f.k = kind;
+        sampleSwim(f, t, 1, i);
+        thumb.ctx.clearRect(0, 0, 86, 50);
+        paintFish(thumb.ctx, f, 43, 25, i >= 12 ? 0.87 : 0.94);
+      }
+      c.drawImage(thumb.canvas, x + 2, y + 2, 86, 50);
       txt(c, e.name, x + 45, y + 57, 13, known ? paper : "#a4c2dc");
-      if (known)
-        txt(
-          c,
-          s[i + total] ? "✦" : "✓",
-          x + 77,
-          y + 12,
-          14,
-          s[i + total] ? gold : aqua,
-        );
+      accents.forEach((tone, m) => {
+        c.fillStyle = s[i + m * total] ? tone : "#385777";
+        c.fillRect(x + 58 + m * 7, y + 6, 5, 5);
+      });
     });
-    txt(
-      c,
-      "点海域出发     ·     ✓ 已收录     ✦ 已收录稀有花色",
-      202,
-      704,
-      12,
-      aqua,
-    );
+    txt(c, "右上四色点亮代表已收录   ·   点海域前往钓鱼", 202, 704, 12, aqua);
     c.restore();
   }
 }

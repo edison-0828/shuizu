@@ -1,3 +1,5 @@
+import { morphName } from "../catalog";
+import { wings, wingOf } from "../ranks";
 import { appeal } from "../appeal";
 import { orbit, flourish } from "./ceremony";
 import { ornament } from "../reefArt";
@@ -73,18 +75,19 @@ function choice(c: C, g: Game) {
         tank = g.hall.tanks[i];
       if (!tank) break;
       const list = g.exhibits.list[i].residents,
-        capacity = 2 + tank.level,
+        capacity = g.hall.capacity(i),
         full = list.length >= capacity;
-      if (swap && list[j] === undefined) break;
+      const slot = l.swapPage * 5 + j;
+      if (swap && list[slot] === undefined) break;
       step(c, 40, y, 325, 58, ink, 4);
       step(c, 42, y + 2, 321, 54, "#17527a", 3);
       if (swap) {
-        portrait(c, l.fish!, list[j], t + j, 82, y + 29, 1.07);
-        const old = g.hall.rep.display.tanks[i].fish[j];
+        portrait(c, l.fish!, list[slot], t + j, 82, y + 29, 1.07);
+        const old = g.hall.rep.display.tanks[i].fish[slot];
         const delta = appeal(p.id, p.score).points - old.points;
         label(
           c,
-          kinds[list[j]] + (old.score ? " " + old.score + "分" : ""),
+          kinds[list[slot]] + (old.score ? " " + old.score + "分" : ""),
           195,
           y + 18,
           14,
@@ -100,7 +103,14 @@ function choice(c: C, g: Game) {
         );
         label(c, "换入 ›", 322, y + 29, 14, gold);
       } else {
-        label(c, "第 " + (i + 1) + " 缸", 82, y + 19, 16, cream);
+        label(
+          c,
+          wings[wingOf(tank)].name + " " + (i + 1),
+          84,
+          y + 19,
+          11,
+          cream,
+        );
         label(
           c,
           "Lv." + tank.level + "  " + list.length + "/" + capacity,
@@ -117,7 +127,7 @@ function choice(c: C, g: Game) {
             t + m,
             201 + (m - (list.length - 1) / 2) * Math.min(44, 151 / list.length),
             y + 29,
-            list.length > 3 ? 0.59 : 0.79,
+            list.length > 3 ? Math.min(0.59, 3.25 / list.length) : 0.79,
           ),
         );
         label(
@@ -130,7 +140,10 @@ function choice(c: C, g: Game) {
         );
       }
     }
-    const pages = Math.ceil(g.hall.tanks.length / 5);
+    const pages = Math.ceil(
+      (swap ? g.exhibits.list[l.tank].residents.length : g.hall.tanks.length) /
+        5,
+    );
     const count = swap
       ? g.exhibits.list[l.tank].residents.length
       : g.hall.tanks.length - l.page * 5;
@@ -144,9 +157,16 @@ function choice(c: C, g: Game) {
       }
       portrait(c, l.fish!, p.id, t, 208 + sin(t) * 8, y + sin(t * 2) * 4, 2.6);
     }
-    if (!swap && pages > 1) {
+    if (pages > 1) {
       label(c, "‹ 上页", 100, 553, 15, cream);
-      label(c, l.page + 1 + " / " + pages, 202, 553, 15, teal);
+      label(
+        c,
+        (swap ? l.swapPage : l.page) + 1 + " / " + pages,
+        202,
+        553,
+        15,
+        teal,
+      );
       label(c, "下页 ›", 303, 553, 15, cream);
     }
   }
@@ -237,9 +257,9 @@ export function reveal(c: C, g: Game) {
       : l.rare && a > 0.55
         ? p.species >= 350
           ? "珍稀双闪"
-          : "稀有花色现身"
+          : morphName(p.id) + "现身"
         : p.species >= 350
-          ? "稀有鱼种现身"
+          ? "稀有物种现身"
           : seas[g.zone];
   label(c, title, 202, 57, 24, cream);
   for (const v of [-1, 1])
@@ -257,4 +277,3 @@ export function reveal(c: C, g: Game) {
   } else label(c, "轻触跳过", 202, 636, 14, cream);
   c.restore();
 }
-

@@ -1,3 +1,9 @@
+import { register } from "./life/individuals";
+import { upgradeCatalog } from "./life/migration";
+import { Returns } from "./returns";
+import { Journal } from "./goals";
+import { startingCoins } from "./economy";
+import { Designer } from "./interior";
 import { FishingSound } from "./fishing/sound";
 import { Feedback } from "./fishing/feedback";
 import { Outfit } from "./fishing/outfit";
@@ -53,16 +59,22 @@ export function catchPose(n: Net, p: Point, i: number) {
     scale: 1 - back * 0.68 - a * 0.16,
   };
 }
+import { Growth } from "./growth";
 const key = "seabreeze-v1";
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(key) || "null");
     if (s) {
-      s.stock = kinds.map((_, i) => s.stock[i] ?? 0);
+      upgradeCatalog(s);
       return s;
     }
   } catch {}
-  return { coins: 0, level: 0, stock: kinds.map(() => 0) };
+  return {
+    catalogSize: total,
+    coins: startingCoins,
+    level: 0,
+    stock: kinds.map(() => 0),
+  };
 }
 export class Game {
   waters: Feeding[] = [];
@@ -100,8 +112,13 @@ export class Game {
   controlsUntil = 0;
   save: Ledger = load();
   outfit = new Outfit(this);
-  hall = new Hall(this);
+  halls: Hall[] = [new Hall(this)];
+  get hall(): Hall {
+    return this.halls[this.save.wing ?? 0] ?? this.halls[0];
+  }
   exhibits = new Exhibits(this);
+  growth = new Growth(this);
+  designer = new Designer(this);
   sea = true;
   time = 0;
   oxygen = 120;
@@ -124,10 +141,63 @@ export class Game {
   audio?: AudioContext;
   nursery = new Nursery(this);
   landing = new Landing(this);
+  journal = new Journal(
+    this.save,
+    () => this.persist(),
+    this.hall.rep.decor.points,
+  );
+  returns = new Returns(this.save, this.hall.rep, this.journal, () =>
+    this.persist(),
+  );
+  private sleepingSave?: string | null;
+  private active = false;
+  private checkpoint = 0;
   constructor() {
     this.sea = false;
     this.refreshFish();
     this.landing.resume();
+    this.wake();
+  }
+  sleep() {
+    if (!this.active) return;
+    if (this.designer.editing) this.designer.finish(true);
+    this.persist();
+    this.active = false;
+    try {
+      this.sleepingSave = localStorage.getItem(key);
+    } catch {}
+  }
+  wake() {
+    if (this.active) return;
+    // A more recent session may have settled this interval while this tab was hidden.
+    try {
+      if (
+        this.sleepingSave !== undefined &&
+        localStorage.getItem(key) !== this.sleepingSave
+      ) {
+        location.reload();
+        return;
+      }
+    } catch {}
+    this.returns.resume();
+    this.active = true;
+    this.persist();
+    this.showReport();
+  }
+  private showReport() {
+    if (
+      this.returns.pending &&
+      !this.journal.open &&
+      !this.hall.reportOpen &&
+      !this.growth.open &&
+      !this.hall.preview &&
+      !this.watching &&
+      !this.designer.open &&
+      !this.fishing.open &&
+      !this.nursery.open &&
+      this.atlas.page === "closed"
+    )
+      this.returns.show();
   }
   refreshFish() {
     this.fish = [];
@@ -137,6 +207,11 @@ export class Game {
     return 40 + this.save.level * 5 + this.charge * 23;
   }
   persist() {
+    if (this.designer?.editing) return; // Never save an unpriced drag preview.
+    if (this.active) {
+      this.returns.mark();
+      this.checkpoint = 15;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(this.save));
     } catch {
@@ -181,7 +256,10 @@ export class Game {
     this.particles = [];
     this.move = { x: 0, y: 0 };
     const rare = this.bag.filter((k) => k >= total).length;
-    for (let k of this.bag) this.save.stock[k]++;
+    for (let k of this.bag) {
+      this.save.stock[k]++;
+      register(this.save, k, "钓获");
+    }
     this.note(
       (this.oxygen <= 0 ? "氧气耗尽 · " : "") +
         "已入暂养箱  +" +
@@ -264,7 +342,12 @@ export class Game {
     }
   }
   step(dt: number) {
+    if (!this.active) return;
     this.time += dt;
+    this.returns.tick(dt);
+    this.showReport();
+    if ((this.checkpoint -= dt) <= 0 && !this.designer.editing) this.persist();
+    this.journal.tick(dt);
     if (this.fishing.open) {
       this.fishing.tick(dt);
       this.landing.tick(dt);
@@ -274,14 +357,29 @@ export class Game {
     this.atlas.step(dt);
     let p = this.player;
     this.mainWater.step(dt, this.time, [], this.watching ? this.ratio : 1);
-    this.exhibits.groups.forEach((group, i) =>
+    this.exhibits.groups.forEach((group, i) => {
+      const tank = this.save.tanks[i],
+        hall = this.hall;
+      const y = 222 + tank.row * 26 - hall.camera.offset;
+      // Freeze distant fish poses, but keep food and satiety timers running.
+      const visible = this.watching
+        ? this.exhibits.index === i
+        : !this.fishing.open &&
+          (tank.wing ?? 0) === hall.wing &&
+          (hall.camera.overview || (y >= -12 && y <= 745));
       this.tankWater(i).step(
         dt,
         this.time,
         group,
         this.watching && this.exhibits.index === i ? this.ratio : 1,
-      ),
-    );
+      );
+      if (
+        !this.sea &&
+        !hall.preview &&
+        (visible || this.tankWater(i).food.length)
+      )
+        for (const f of group) f.update(dt, group, false, () => {});
+    });
     if (this.sea) {
       this.oxygen -= dt;
       if (this.aim) this.charge = Math.min(1, this.charge + dt * 1.6);
@@ -294,9 +392,10 @@ export class Game {
       if (this.net) this.updateNet(dt, this.net);
       if (this.oxygen <= 0 && !this.net) this.dock();
     } else {
-      this.hall.step(dt);
-      for (const group of this.exhibits.groups)
-        for (const f of group) f.update(dt, group, false, () => {});
+      this.growth.tick(dt);
+      this.hall.scroll(dt);
+      if (!this.designer.open && !this.hall.preview)
+        for (const h of this.halls) h.step(dt);
     }
     for (let f of this.fish)
       f.update(dt, this.fish, this.sea, (x, y) => this.burst(x, y, true));

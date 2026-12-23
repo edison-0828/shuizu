@@ -1,7 +1,12 @@
+import { total } from "./catalog";
+import { register, reservedId, restoreIndividuals } from "./life/individuals";
+import type { Prize } from "./fishing/prize";
+import { capacity } from "./expansion";
 import type { Game } from "./game";
-import { clamp, Fish, spawn, kinds } from "./shoal";
+import { clamp, Fish, spawn, kinds, settle } from "./shoal";
 export type Ornament = { kind: number; x: number; y: number; size: number };
 export type Exhibit = {
+  uids?: number[];
   scores?: number[];
   residents: number[];
   decor: Ornament[];
@@ -37,7 +42,7 @@ export class Exhibits {
       s.exhibits = s.tanks.map((t, i) => ({
         residents: old
           .filter((_, j) => j % s.tanks.length === i)
-          .slice(0, 2 + t.level),
+          .slice(0, capacity(t, s.rank)),
         decor: [
           [1, 0.12, 0.68, 1.32],
           [2, 0.22, 0.71, 0.88],
@@ -54,6 +59,7 @@ export class Exhibits {
       }));
     }
     this.sync();
+    restoreIndividuals(s, starters);
   }
   get list() {
     return this.g.save.exhibits;
@@ -62,11 +68,11 @@ export class Exhibits {
     return this.list[this.index];
   }
   get capacity() {
-    return this.g.hall.tanks[this.index].level + 2;
+    return this.g.hall.capacity(this.index);
   }
   sync() {
     while (this.list.length < this.g.hall.tanks.length)
-      this.list.push({ residents: [], decor: [] });
+      this.list.push({ residents: [], uids: [], decor: [] });
 
     for (const e of this.list) e.scores ??= e.residents.map(() => 0);
     this.g.hall.rep.refresh();
@@ -85,8 +91,12 @@ export class Exhibits {
     );
   }
   switchTo(i: number) {
+    this.g.hall.cancel();
+    this.g.save.wing = this.g.save.tanks[i].wing ?? 0;
+    this.g.persist();
     this.index = i;
     this.g.hall.selected = i;
+    this.g.hall.camera.focus(this.g.save.tanks[i].row);
     this.g.controlsUntil = this.g.time + 7;
     this.g.until = 0;
     this.selected = this.tool = -1;
@@ -115,20 +125,26 @@ export class Exhibits {
     );
   }
   // A displaced resident stays in stock and is therefore available in reserve.
-  receive(i: number, k: number, swap: number, score = 0) {
+  receive(i: number, k: number, swap: number, score = 0, prize?: Prize) {
     const residents = this.list[i].residents,
       group = this.groups[i];
-    if (swap < 0 && residents.length >= this.g.hall.tanks[i].level + 2)
-      return false;
+    if (swap < 0 && residents.length >= this.g.hall.capacity(i)) return false;
     if (swap >= residents.length) return false;
     const slot = swap < 0 ? residents.length : swap;
 
     const scores = this.list[i].scores!;
     if (swap >= 0) this.storeScore(residents[slot], scores[slot]);
+    (this.list[i].uids ??= [])[slot] = register(this.g.save, k, "钓获", {
+      score,
+      prize,
+    });
     scores[slot] = score;
     residents[slot] = k;
     this.g.hall.rep.refresh();
-    group[slot] = new Fish(k, 202, 238, 1);
+    group[slot] = settle(
+      new Fish(k, 202, 238, 1),
+      group.filter((_, j) => j !== slot),
+    );
     return true;
   }
   transfer(k: number, add: boolean) {
@@ -138,13 +154,17 @@ export class Exhibits {
       if (this.reserve(k) <= 0) return this.g.note("暂养箱里没有" + kinds[k]);
       if (a.length >= this.capacity)
         return this.g.note("缸已满，请先收回一尾或升级");
+      const uid = reservedId(this.g.save, k, this.topScore(k));
+      if (!uid) return this.g.note("未找到个体档案");
+      (this.current.uids ??= []).push(uid);
       this.current.scores!.push(this.g.save.heldScores?.[k]?.pop() ?? 0);
       a.push(k);
-      group.push(new Fish(k, 202, 175 + Math.random() * 100, 1));
+      group.push(settle(new Fish(k, 202, 175 + Math.random() * 100, 1), group));
     } else {
       const j = this.bestSlot(k);
       if (j < 0) return this.g.note("本缸没有" + kinds[k]);
       this.storeScore(k, this.current.scores!.splice(j, 1)[0]);
+      this.current.uids!.splice(j, 1);
       a.splice(j, 1);
       group.splice(j, 1);
     }
@@ -205,12 +225,7 @@ export class Exhibits {
         if (u < 1 / 3) this.tab = "fish";
         else if (u < 2 / 3) this.tab = "decor";
         else {
-          const t = this.g.hall.active;
-          if (t.level < 3 && this.g.hall.spend(25 * t.level)) {
-            t.level++;
-            this.g.persist();
-            this.g.note("展缸升级 · 容量 +1");
-          }
+          this.g.hall.upgrade();
           this.g.controlsUntil = this.g.time + 7;
         }
       } else this.g.controlsUntil = 0;
@@ -218,12 +233,18 @@ export class Exhibits {
     }
     if (this.tab === "fish") {
       if (u < 0 || u > 1) return;
+      if (y >= 126 && y <= 176) {
+        const span = total / 6;
+        this.page = Math.min(3, Math.floor(u * 4)) * span + (this.page % span);
+        return;
+      }
       const row = Math.floor((y - 289) / 55);
       if (row >= 0 && row < 6 && u > 0.64)
         this.transfer(this.page * 6 + row, u > 0.816);
       if (y > 632) {
-        if (u < 0.26) this.page = (this.page + 3) % 4;
-        else if (u > 0.74) this.page = (this.page + 1) % 4;
+        if (u < 0.26)
+          this.page = (this.page + kinds.length / 6 - 1) % (kinds.length / 6);
+        else if (u > 0.74) this.page = (this.page + 1) % (kinds.length / 6);
         else this.done();
       }
       return;

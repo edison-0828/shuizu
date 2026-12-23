@@ -5,9 +5,9 @@ import type { C } from "./pixels";
 const { cos, sin, tanh } = Math;
 // A local silhouette pass preserves the rig and conceals species markings.
 const shoals = [
-  [1, 5, 7, 0],
-  [6, 8, 9, 2],
-  [10, 11, 7, 3],
+  [1, 5, 24, 0],
+  [6, 8, 14, 2],
+  [10, 11, 30, 3],
 ].map((ids) => ids.map((k) => new Fish(k, 0, 0, 1)));
 const stencil = document.createElement("canvas");
 stencil.width = 172;

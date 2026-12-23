@@ -17,13 +17,15 @@ export type Prize = {
 export function draw(d: Duel, rng = Math.random): Prize {
   const zone = d.zone ?? 0;
   const [base, , species] = pick(zone, d.gear?.rare ?? 1, rng);
-  const rare = rng() < (d.gear?.colour ?? 0.12);
-  const colour = rare ? 250 : 65,
+  // Split the existing bait-adjusted special pool 75 / 20 / 5.
+  const roll = rng() / (d.gear?.colour ?? 0.12);
+  const morph = roll < 0.05 ? 3 : roll < 0.25 ? 2 : roll < 1 ? 1 : 0;
+  const colour = [65, 165, 215, 250][morph],
     form = 90 + Math.floor(rng() * 111);
   const skill = Math.max(0, 150 - Math.round(d.penalty));
   return {
     zone,
-    id: base + (rare ? total : 0),
+    id: base + morph * total,
     species,
     colour,
     form,

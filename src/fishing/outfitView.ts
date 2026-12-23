@@ -114,19 +114,27 @@ function map(c: C, g: Game) {
     const special = ids.filter((id) => entries[id].zones.length === 1);
     label(
       c,
-      "专属  " + special.map((id) => entries[id].name).join("  ·  "),
+      "专属  " +
+        special
+          .slice(0, 3)
+          .map((id) => entries[id].name)
+          .join(" · ") +
+        " 等 " +
+        special.length +
+        " 种",
       202,
       y + 108,
       14,
       brass,
     );
-    ids.forEach((id, j) =>
+    const preview = ids.filter((_, i) => i % 3 === 0).slice(0, 7);
+    preview.forEach((id, j) =>
       portrait(
         c,
         school[id],
         id,
         g.time + j,
-        36 + ((j + 0.5) * 337) / ids.length,
+        36 + ((j + 0.5) * 337) / preview.length,
         y + 136,
         0.73,
       ),

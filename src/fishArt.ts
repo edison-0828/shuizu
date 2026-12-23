@@ -1,3 +1,5 @@
+import { lustre } from "./life/lustre";
+import { drawLife } from "./life/draw";
 import { crest, iris } from "./finArt";
 import { spine } from "./swim";
 import { baseId, total } from "./catalog";
@@ -11,8 +13,19 @@ export function paintFish(
   y: number,
   scale: number,
 ) {
+  if (f.k >= total * 2) return lustre(c, f, x, y, scale, paintBase);
+  paintBase(c, f, x, y, scale);
+}
+function paintBase(
+  c: CanvasRenderingContext2D,
+  f: Fish,
+  x: number,
+  y: number,
+  scale: number,
+) {
   const id = baseId(f.k),
     alt = f.k >= total;
+  if (id >= 12) return drawLife(c, f, id, alt, x, y, scale);
   const [dark, base, light, fin] = alt ? rare[id] : species[id];
   const [, , , , h, len] = species[id];
   const { g, offset, bend, push } = spine(f);

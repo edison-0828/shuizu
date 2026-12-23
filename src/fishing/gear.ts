@@ -1,3 +1,4 @@
+import { gearCost } from "../economy";
 export type Kit = { active: number[]; levels: number[][]; zone: number };
 export const freshKit = (): Kit => ({
   active: [0, 0, 0],
@@ -19,7 +20,7 @@ export const colors = [
   ["#eafffc", "#55ffe6", "#f8a1ff"],
   ["#ff894f", "#70ffad", "#ffb6f5"],
 ];
-export const price = (level: number) => [45, 12, 25, 45, 75][level] ?? 0;
+export const price = gearCost;
 export function bonus(slot: number, id: number, lv: number) {
   const n = Math.max(1, lv) - 1;
   return [
@@ -36,7 +37,7 @@ export function description(slot: number, id: number, lv: number) {
     ["过载容忍 +" + b + "%", "卸力速度 +" + b + "%", "受力减免 " + b + "%"],
     [
       "等鱼时间 −" + b + "%",
-      "稀有鱼种权重 +" + b + "%",
+      "稀有物种权重 +" + b + "%",
       "稀有花色概率 " + (12 + b) + "%",
     ],
   ][slot][id];

@@ -1,3 +1,4 @@
+import { register } from "../life/individuals";
 import type { Game } from "../game";
 import { kinds, total } from "../catalog";
 import { draw, quality, ranks, type Prize } from "./prize";
@@ -5,6 +6,7 @@ import { Fish } from "../shoal";
 export class Landing {
   age = 0;
   page = 0;
+  swapPage = 0;
   tank = -1;
   screen: "card" | "tanks" | "swap" | "confirm" = "card";
   fish?: Fish;
@@ -33,12 +35,14 @@ export class Landing {
     const s = this.g.save;
     this.age = 0;
     this.page = 0;
+    this.swapPage = 0;
     this.tank = -1;
     this.screen = "card";
     this.fish = new Fish(p.id, 0, 0, 1);
     this.fish.size = 1;
     this.first = !s.stock[p.id] && !s.best?.[p.id];
     this.record = p.score > (s.best?.[p.id]?.score ?? 0);
+    if (!s.pending) this.g.journal.record("catch", [p.id]);
     s.pending = p;
     s.best ??= kinds.map(() => null);
     if (this.record) s.best[p.id] = p;
@@ -65,7 +69,7 @@ export class Landing {
       screen: this.screen,
       age: this.age,
       ready: this.ready,
-      page: this.page,
+      page: this.screen === "swap" ? this.swapPage : this.page,
       tank: this.tank,
       ...(this.age >= this.flip
         ? {
@@ -112,6 +116,16 @@ export class Landing {
       }
       return;
     }
+    if (this.screen === "swap" && y >= 540 && y <= 592) {
+      this.swapPage = Math.max(
+        0,
+        Math.min(
+          Math.floor((g.exhibits.list[this.tank].residents.length - 1) / 5),
+          this.swapPage + (x < 146 ? -1 : x > 258 ? 1 : 0),
+        ),
+      );
+      return;
+    }
     if (this.screen === "tanks") {
       if (y >= 606 && y <= 672 && x >= 166 && x <= 370)
         return this.keep(-1, -1, view);
@@ -126,14 +140,16 @@ export class Landing {
     const j = Math.floor((y - 193) / 67);
     if (j < 0 || j >= 5 || x < 36 || x > 369 || y - 193 - 67 * j > 58) return;
     if (this.screen === "swap") {
-      if (j < g.exhibits.list[this.tank].residents.length)
-        this.keep(this.tank, j, view);
+      const slot = this.swapPage * 5 + j;
+      if (slot < g.exhibits.list[this.tank].residents.length)
+        this.keep(this.tank, slot, view);
       return;
     }
     const i = this.page * 5 + j;
     if (!g.hall.tanks[i]) return;
+    this.swapPage = 0;
     this.tank = i;
-    if (g.exhibits.list[i].residents.length >= g.hall.tanks[i].level + 2)
+    if (g.exhibits.list[i].residents.length >= g.hall.capacity(i))
       this.screen = "swap";
     else this.keep(i, -1, view);
   }
@@ -141,8 +157,11 @@ export class Landing {
     const g = this.g,
       p = this.prize;
     if (!p) return;
-    if (i >= 0 && !g.exhibits.receive(i, p.id, j, p.score)) return;
-    if (i < 0) g.exhibits.storeScore(p.id, p.score);
+    if (i >= 0 && !g.exhibits.receive(i, p.id, j, p.score, p)) return;
+    if (i < 0) {
+      register(g.save, p.id, "钓获", { prize: p });
+      g.exhibits.storeScore(p.id, p.score);
+    }
     g.save.stock[p.id]++;
     delete g.save.pending;
     this.fish = undefined;

@@ -1,26 +1,47 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1,user-scalable=no"
-  /><title>海风水族馆 · 阳光浅滩</title>
-  <style>
-    body {
-      margin: 0;
-      display: grid;
-      place-items: center;
-      background: radial-gradient(ellipse, #145785, #04132e);
-      height: 100dvh;
-      overflow: hidden;
-    }
-    canvas {
-      height: min(100dvh, 177.778vw);
-      aspect-ratio: 9/16;
-      box-shadow: 0 0 60px #001331;
-      touch-action: none;
-      user-select: none;
-      cursor: crosshair;
-    }</style
-  ><canvas width="810" height="1440"></canvas>
-  <script src="game.js"></script>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="screen-orientation" content="landscape" />
+    <meta name="x5-orientation" content="landscape" />
+    <title>海风水族馆 · 横屏版</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #041632;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      main {
+        position: fixed;
+        inset: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        touch-action: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas width="2560" height="1440" aria-label="海风水族馆"></canvas>
+    </main>
+    <script src="game.js"></script>
+  </body>
 </html>

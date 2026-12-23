@@ -4,16 +4,16 @@ export function wash(c: C, y: number, h: number, colors: string[]) {
   const g = c.createLinearGradient(0, y, 0, y + h);
   colors.forEach((s, i) => g.addColorStop(i / (colors.length - 1), s));
   c.fillStyle = g;
-  c.fillRect(0, y, 405, h);
+  c.fillRect(-c.canvas.width, y, 3 * c.canvas.width, h);
 }
 export function randomStream(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
-function sunset(c: C) {
+function sunset(c: C, pad: number) {
   const rand = randomStream(653);
   wash(c, 0, 181, ["#5238ae", "#b768d3", "#ff8d9c", "#ffcf87", "#ffeaa6"]);
-  for (let i = 0; i < 52; i++) {
-    const x = floor(rand() * 452) - 24,
+  for (let i = 0; i < 52 + pad / 4; i++) {
+    const x = floor(rand() * (452 + pad * 2)) - 24 - pad,
       y = floor(53 + rand() * 105),
       w = floor(rand() * 56) + 10;
     box(c, x, y, w, 1, rand() > 0.5 ? "#ffead59e" : "#e36fa695");
@@ -38,8 +38,8 @@ function sunset(c: C) {
     });
   }
   c.globalAlpha = 1;
-  for (let i = 0; i < 39; i++) {
-    const x = round(rand() * 460) - 36,
+  for (let i = 0; i < 39 + pad / 5; i++) {
+    const x = round(rand() * (460 + pad * 2)) - 36 - pad,
       y = round(rand() * 39) + 110,
       w = round(6 + rand() * 18);
     if (abs(x - 246) < 42) continue;
@@ -71,7 +71,7 @@ function sunset(c: C) {
   disk(c, 246, 136, 21, "#fffbd5");
   for (let i = 0; i < 4; i++)
     box(c, 209 + i * 5, 145 + i * 4, 63, 1, "#ffaf72bb");
-  for (let x = 0; x < 405; x += 2) {
+  for (let x = -pad; x < 405 + pad; x += 2) {
     const h = max(
       1,
       10 +
@@ -83,7 +83,7 @@ function sunset(c: C) {
     box(c, x, 181 - floor(h), 2, h, "#d97696");
   }
   // Sea arch carved from columns, each ledge catches light from the west.
-  for (let x = 0; x < 115; x++) {
+  for (let x = -100; x < 115; x++) {
     const top = round(
       126 + abs(x - 30) * 0.49 + 3 * sin(x * 0.14) + rand() * 2,
     );
@@ -110,8 +110,9 @@ function sunset(c: C) {
       );
     }
   }
-  for (let x = 323; x < 405; x++) {
+  for (let x = 323; x < 416; x++) {
     const y = round(150 + abs(x - 367) * 0.67 + sin(x * 0.46) * 3 + rand() * 3);
+    if (y > 180) continue;
     box(c, x, y, 1, 181 - y, "#5c3569");
     box(c, x, y, 1, 5, "#b65272");
     box(c, x, y, 1, 2, "#ffb668");
@@ -158,10 +159,10 @@ function sunset(c: C) {
   shape(c, "#e54952", [369, 141, 380, 132, 394, 141], 2);
   box(c, 377, 146, 5, 10, "#73345d");
 }
-function fjord(c: C) {
+function fjord(c: C, pad: number) {
   const rand = randomStream(719);
   wash(c, 0, 181, ["#0c153d", "#1f3470", "#156791", "#48aaa5", "#9fedc2"]);
-  for (let x = 0; x < 405; x++) {
+  for (let x = -pad; x < 405 + pad; x++) {
     const y = 74 + 19 * sin(x * 0.021) + 9 * sin(x * 0.045) + 3 * cos(x * 0.1);
     const h = 44 + 12 * sin(x * 0.05) + rand() * 12;
     for (let j = 0; j < h; j += 2) {
@@ -170,8 +171,8 @@ function fjord(c: C) {
     }
   }
   c.globalAlpha = 1;
-  for (let i = 0; i < 141; i++) {
-    const x = floor(rand() * 405),
+  for (let i = 0; i < 141 + pad / 2; i++) {
+    const x = floor(rand() * (405 + pad * 2)) - pad,
       y = floor(rand() * 131);
     box(c, x, y, 1, 1, "#ddffff");
     if (i % 13 === 0) {
@@ -191,10 +192,10 @@ function fjord(c: C) {
       "#dff5da",
     );
   for (let layer = 0; layer < 3; layer++) {
-    for (let x = 0; x < 405; x += 2) {
+    for (let x = -pad; x < 405 + pad; x += 2) {
       const h = round(
         11 +
-          abs(x - 212) * (0.31 - layer * 0.055) +
+          Math.min(283, abs(x - 212)) * (0.31 - layer * 0.055) +
           19 * sin(x * 0.035 + layer * 4) +
           6 * sin(x * 0.11) +
           rand() * 3 -
@@ -207,8 +208,8 @@ function fjord(c: C) {
     }
   }
   for (let layer = 0; layer < 3; layer++)
-    for (let x = 0; x < 405; x += 3) {
-      const d = abs(x - 214) - 68;
+    for (let x = -pad; x < 405 + pad; x += 3) {
+      const d = Math.min(170, abs(x - 214) - 68);
       if (d < 0) continue;
       const y = round(180 - d * (0.29 - 0.11 * layer) + sin(x * 0.06) * 4),
         h = round((10 + rand() * 29) * (d / 130 + 0.12));
@@ -231,14 +232,17 @@ function fjord(c: C) {
   }
 }
 const skies: HTMLCanvasElement[] = [];
-export function horizon(z: number) {
-  if (!skies[z]) {
+export function horizon(z: number, width = 405) {
+  const pad = (width - 405) / 2;
+  const key = z + (width === 405 ? 0 : 3);
+  if (skies[key]?.width !== width) {
     const canvas = document.createElement("canvas");
-    canvas.width = 405;
+    canvas.width = width;
     canvas.height = 268;
     const c = canvas.getContext("2d")!;
-    if (z === 1) sunset(c);
-    else fjord(c);
+    c.translate(pad, 0);
+    if (z === 1) sunset(c, pad);
+    else fjord(c, pad);
     wash(
       c,
       181,
@@ -247,9 +251,9 @@ export function horizon(z: number) {
         ? ["#ef7999", "#b25292", "#844694", "#533f9c", "#207dc7"]
         : ["#226886", "#13355a", "#124565", "#08616e"],
     );
-    skies[z] = canvas;
+    skies[key] = canvas;
   }
-  return skies[z];
+  return skies[key];
 }
 export function ambience(c: C, t: number, z: number) {
   const night = z === 2;

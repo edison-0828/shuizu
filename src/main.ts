@@ -1,3 +1,9 @@
+import { returnTap } from "./returnView";
+import { goalTap } from "./goalView";
+import { screenFit, mapLeft, mapTop, fit, pointer } from "./viewport";
+import { deck } from "./deck";
+import { bookPoint } from "./folio";
+import { fishingTap } from "./fishing/wide";
 import { stars } from "./spotlight";
 import { Game } from "./game";
 import { canvas, render } from "./view";
@@ -6,26 +12,15 @@ const g = new Game(),
 let joystick = -1,
   shooter = -1,
   auto = false;
-const point = (e: PointerEvent) => {
-  const r = canvas.getBoundingClientRect();
-  return {
-    x: ((e.clientX - r.left) * 405) / r.width,
-    y: ((e.clientY - r.top) * 720) / r.height,
-  };
-};
+const point = (e: PointerEvent) => pointer(canvas, e);
 let ownScreen = false;
 function resize() {
-  const width = g.watching
-    ? Math.round((1440 * innerWidth) / innerHeight)
-    : 810;
-  g.ratio = width / 810;
-  if (canvas.width !== width) {
-    canvas.width = width;
-    canvas.getContext("2d")!.scale(2, 2);
-  }
-  canvas.style.width = g.watching ? "100vw" : "";
-  canvas.style.height = g.watching ? "100dvh" : "";
+  fit(canvas);
+  g.ratio = g.watching ? screenFit.width / 405 : 1;
 }
+resize();
+if (typeof ResizeObserver !== "undefined")
+  new ResizeObserver(resize).observe(canvas.parentElement!);
 function watch(on: boolean, index = -1) {
   if (!on) {
     g.exhibits.done();
@@ -65,13 +60,18 @@ function lock() {
     : { x: p.x + p.dir * 80, y: p.y };
 }
 function drag(e: PointerEvent) {
-  if (g.fishing.open) return;
+  if (g.fishing.open || g.returns.open || g.journal.open) return;
   let { x, y } = point(e);
   if (g.watching) {
-    g.exhibits.move((x * canvas.width) / 810, y, canvas.width / 2, e.pointerId);
+    g.exhibits.move(x, y, screenFit.width, e.pointerId);
     return;
   }
-  if (!g.sea) return g.hall.move(x, y, e.pointerId);
+  if (!g.sea) {
+    x -= mapLeft();
+    y -= mapTop;
+    if (g.designer.open) return g.designer.move(x, y, e.pointerId);
+    return g.hall.move(x, y, e.pointerId);
+  }
   if (e.pointerId === joystick) {
     let l = Math.max(28, Math.hypot(x - 70, y - 637));
     g.move = { x: (x - 70) / l, y: (y - 637) / l };
@@ -82,78 +82,43 @@ canvas.onpointerdown = (e) => {
   let { x, y } = point(e);
   g.sound.unlock();
   canvas.setPointerCapture(e.pointerId);
+
+  const W = screenFit.width,
+    h = g.hall;
+  if (g.returns.open) return returnTap(g, x, y);
+  if (g.journal.open) return goalTap(g, x, y);
   if (g.fishing.open) {
     reset();
-    if (g.landing.prize) return g.landing.down(x, y, (i) => watch(true, i));
-    if (!g.fishing.hud) g.fishing.hud = true;
-    else if (!g.outfit.screen && x >= 287 && x <= 343 && y < 61) {
-      g.sound.toggle();
-      return;
-    } else if (g.outfit.down(x, y)) return;
-    else if (y < 62 && x < 100) g.returnFromFishing();
-    else if (y < 62 && x > 340) g.fishing.hud = false;
-    else if (y > 570 || ["fight", "bite"].includes(g.fishing.duel.phase))
-      g.fishing.duel.press(e.pointerId);
+    return fishingTap(g, x, y, e.pointerId, (i) => watch(true, i));
+  }
+  if (g.growth.open) {
+    if (Math.abs(x - W / 2) > 202.5) g.growth.close();
+    else g.growth.down(x - (W - 405) / 2, y);
     return;
   }
-  if (g.hall.reportOpen) {
-    if (y < 94 || y > 665) g.hall.reportOpen = false;
+  if (h.reportOpen) {
+    x -= (W - 405) / 2;
+    if (x < 10 || x > 395 || y < 94 || y > 665) h.reportOpen = false;
     else if (y >= 377 && y < 602 && x > 30 && x < 375) {
       const star = stars(g)[Math.floor((y - 377) / 75)];
       if (star) {
-        g.hall.reportOpen = false;
+        h.reportOpen = false;
         watch(true, star.tank);
       }
     }
     return;
   }
-  if (
-    !g.sea &&
-    !g.watching &&
-    !g.nursery.open &&
-    g.atlas.page === "closed" &&
-    !g.hall.preview &&
-    !g.hall.grab &&
-    y < 48 &&
-    x < 256
-  ) {
-    g.hall.reportOpen = true;
+  if (g.nursery.open || g.atlas.page !== "closed") {
+    if (g.nursery.open) return g.nursery.down(x - W / 2 + 550, y);
+    if (g.atlas.archive.open) return g.atlas.archive.down(g, x, y);
+    const p = bookPoint(g, x, y);
+    if (p) {
+      if (p.shelf !== undefined) g.atlas.select(p.shelf * 12);
+      else g.atlas.down(p.x, p.y);
+    }
     return;
   }
-  if (g.nursery.open) return g.nursery.down(x, y);
-  if (
-    !g.sea &&
-    !g.watching &&
-    g.atlas.page === "closed" &&
-    !g.hall.preview &&
-    !g.hall.active &&
-    !g.hall.grab &&
-    x >= 10 &&
-    x <= 137 &&
-    y >= 586 &&
-    y <= 639
-  ) {
-    reset();
-    g.until = 0;
-    g.nursery.open = true;
-    g.nursery.advance(0);
-    return;
-  }
-  if (g.atlas.page !== "closed") return g.atlas.down(x, y);
-  if (
-    !g.sea &&
-    !g.watching &&
-    !g.hall.active &&
-    !g.hall.preview &&
-    !g.hall.grab &&
-    x >= 290 &&
-    y >= 588 &&
-    y <= 640
-  ) {
-    reset();
-    g.atlas.page = "book";
-    return;
-  }
+  if (g.watching) x = (x * 405) / W;
   if (g.watching) {
     const w = canvas.width / 2,
       px = (x * w) / 405,
@@ -177,42 +142,28 @@ canvas.onpointerdown = (e) => {
         e.pointerId,
         () => watch(false),
       );
-    if (g.controlsUntil > g.time && e.clientX < innerHeight * 0.19 && y < 76)
-      watch(false);
+    if (g.controlsUntil > g.time && px < 137 && y < 76) watch(false);
     else g.controlsUntil = g.controlsUntil > g.time ? 0 : g.time + 5;
     return;
   }
-  if (
-    !g.sea &&
-    !g.hall.preview &&
-    !g.hall.grab &&
-    x > 22 &&
-    x < 383 &&
-    y > 46 &&
-    y < 190
-  ) {
-    watch(true);
-    return;
+
+  if (!g.sea) {
+    if (h.camera.pan || h.grab) return;
+    if (deck(g, (i) => watch(true, i), undefined, x, y)) return;
+    x -= mapLeft();
+    y -= mapTop;
+    if (x < 0 || x > 821 || y < 0 || y > 638) return;
+    if (g.designer.open) return g.designer.down(x, y, e.pointerId);
+    if (h.camera.overview) {
+      h.camera.jump(y / h.camera.zoom - 319);
+      return;
+    }
+    if (!h.preview && y + h.camera.offset < 190) {
+      watch(true);
+      return;
+    }
+    return h.down(x, y, e.pointerId);
   }
-  if (
-    !g.sea &&
-    !g.hall.active &&
-    !g.hall.preview &&
-    x >= 168 &&
-    x <= 286 &&
-    y >= 551 &&
-    y <= 585 &&
-    g.save.stock.some((_, k) => g.exhibits.reserve(k) > 0)
-  ) {
-    const i = g.exhibits.list.findIndex(
-      (v, i) => v.residents.length < g.hall.tanks[i].level + 2,
-    );
-    watch(true, Math.max(i, 0));
-    g.exhibits.tab = "fish";
-    return;
-  }
-  if (!g.sea && g.hall.grab) return;
-  if (!g.sea) return g.hall.down(x, y, e.pointerId);
   if (y < 62 && x > 300) {
     reset();
     g.dock();
@@ -229,8 +180,19 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = drag;
 canvas.onpointerup = canvas.onpointercancel = (e) => {
+  if (g.designer.open) {
+    g.designer.finish(e.type === "pointercancel");
+    return;
+  }
   g.fishing.duel.release(e.pointerId);
   if (g.exhibits.drag?.id === e.pointerId) g.exhibits.release();
+  if (e.type === "pointerup" && g.hall.camera.pan?.id === e.pointerId)
+    g.hall.quickBuild();
+  if (
+    g.hall.camera.pan?.id === e.pointerId ||
+    g.hall.camera.edge?.id === e.pointerId
+  )
+    g.hall.camera.release();
   if (g.hall.grab?.id === e.pointerId) {
     g.hall.grab = null;
     if (!g.hall.preview && g.hall.active && e.type === "pointerup")
@@ -248,6 +210,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
   }
 };
 function reset() {
+  g.hall.camera.release();
   g.exhibits.release();
   g.hall.grab = null;
   keys.clear();
@@ -257,11 +220,45 @@ function reset() {
   auto = false;
 }
 window.onblur = () => {
+  if (g.designer.open) g.designer.finish(true);
   reset();
   g.fishing.duel.owner = null;
 };
+canvas.onwheel = (e) => {
+  if (
+    g.fishing.open ||
+    g.sea ||
+    g.watching ||
+    g.nursery.open ||
+    g.atlas.page !== "closed" ||
+    g.hall.reportOpen ||
+    g.growth.open ||
+    g.returns.open ||
+    g.journal.open ||
+    g.hall.grab
+  )
+    return;
+  e.preventDefault();
+  g.hall.camera.jump(g.hall.camera.offset + e.deltaY);
+};
 window.onkeydown = (e) => {
   if (e.repeat) return;
+  if (g.returns.open) {
+    if (e.code === "Escape") g.returns.open = false;
+    return;
+  }
+  if (g.journal.open) {
+    if (e.code === "Escape") g.journal.open = false;
+    return;
+  }
+  if (g.designer.open) {
+    if (e.code === "Escape") g.designer.close();
+    return;
+  }
+  if (g.growth.open) {
+    if (e.code === "Escape") g.growth.close();
+    return;
+  }
   g.sound.unlock();
   if (e.code === "KeyM" && g.fishing.open) {
     g.sound.toggle();
@@ -329,8 +326,16 @@ window.onkeyup = (e) => {
 };
 document.addEventListener("visibilitychange", () => {
   g.sound.sync(0);
-  if (document.hidden) g.fishing.duel.owner = null;
+  if (document.hidden) {
+    g.fishing.duel.owner = null;
+    g.sleep();
+  } else g.wake();
 });
+window.addEventListener("pagehide", () => g.sleep());
+window.addEventListener("pageshow", () => {
+  if (!document.hidden) g.wake();
+});
+if (document.hidden) g.sleep();
 let acc = 0;
 function advance(ms: number) {
   g.sound.sync(ms / 1000);
@@ -354,7 +359,16 @@ Object.assign(window, {
   advanceTime: advance,
   render_game_to_text: () =>
     JSON.stringify({
-      coordinates: "405x720 from top left, +x right +y down",
+      viewport: screenFit,
+      designer: g.designer.report,
+      growth: g.growth.report,
+      journal: g.journal.report,
+      returns: g.returns.report,
+      coordinates:
+        screenFit.width +
+        "x720 landscape. hall origin " +
+        mapLeft() +
+        ",54, +x right +y down",
       feeding: g.watching
         ? g.water.report(g.exhibits.groups[g.exhibits.index] ?? [])
         : null,
@@ -367,14 +381,17 @@ Object.assign(window, {
         page: g.atlas.page,
         index: g.atlas.index,
         rare: g.atlas.rare,
+        morph: g.atlas.morph,
+        archive: g.atlas.archive.open
+          ? {
+              item: g.atlas.archive.selected,
+              filter: g.atlas.archive.filter,
+              count: g.atlas.archive.items.length,
+              page: g.atlas.archive.page,
+            }
+          : null,
       },
-      breeding: {
-        species: g.nursery.species,
-        pair: g.nursery.pair,
-        valid: g.nursery.valid,
-        time: g.nursery.time,
-        replay: g.nursery.replay,
-      },
+      breeding: g.nursery.report,
       fishing: g.fishing.report,
       outfit: g.outfit.report,
       landing: g.landing.report,
@@ -384,19 +401,29 @@ Object.assign(window, {
         sprays: g.effects.sprays.length,
         wake: g.effects.wake.length,
       },
-      mode: g.fishing.open
-        ? "fishing"
-        : g.nursery.open
-          ? "nursery"
-          : g.atlas.page !== "closed"
-            ? g.atlas.page
-            : g.watching
-              ? g.exhibits.index >= 0
-                ? "tank"
-                : "ocean"
-              : g.sea
-                ? "reef"
-                : "hall",
+      mode: g.returns.open
+        ? "returns"
+        : g.journal.open
+          ? "journal"
+          : g.designer.open
+            ? "design"
+            : g.growth.open
+              ? g.growth.celebrate >= 0
+                ? "promotion"
+                : "growth"
+              : g.fishing.open
+                ? "fishing"
+                : g.nursery.open
+                  ? "nursery"
+                  : g.atlas.page !== "closed"
+                    ? g.atlas.page
+                    : g.watching
+                      ? g.exhibits.index >= 0
+                        ? "tank"
+                        : "ocean"
+                      : g.sea
+                        ? "reef"
+                        : "hall",
       oxygen: g.oxygen,
       player: g.player,
       aim: g.aim,
@@ -407,6 +434,7 @@ Object.assign(window, {
         g.sea || g.fishing.open
           ? null
           : {
+              size: g.hall.size,
               guests: g.hall.guests,
               selected: g.hall.selected,
               preview: g.hall.preview,
@@ -448,7 +476,7 @@ Object.assign(window, {
 });
 let last = performance.now();
 function frame(now: number) {
-  advance(Math.min(60, now - last));
+  if (!document.hidden) advance(Math.min(60, now - last));
   last = now;
   requestAnimationFrame(frame);
 }

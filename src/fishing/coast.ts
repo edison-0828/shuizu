@@ -178,19 +178,19 @@ function shadow(
   ]);
   c.restore();
 }
-export function below(c: C, t: number, z: number) {
+export function below(c: C, t: number, z: number, width = 405) {
   c.save();
   c.translate(0, 268);
-  shafts(c, t, 405, 452);
-  caustics(c, t, 405, 452, 0.818);
-  plankton(c, t, 405, 452);
+  shafts(c, t, width, 452);
+  caustics(c, t, width, 452, 0.818);
+  plankton(c, t, width, 452);
   c.restore();
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 7; i++) {
       const p = t * 0.32 + j * 2.3 + i * 0.087;
       shadow(
         c,
-        202 + 222 * sin(p),
+        width / 2 + (width / 2 + 20) * sin(p),
         343 + 85 * j + 12 * sin(i * 8.9) + 18 * cos(p * 1.7),
         Math.tanh(6 * cos(p)),
         t + i,
@@ -198,15 +198,19 @@ export function below(c: C, t: number, z: number) {
         "#074a8557",
       );
     }
+  c.save();
+  c.translate((width - 405) / 2, 0);
   mysteries(c, t, z);
+  c.restore();
   if (!z) {
     ornament(c, 1, 12, 618, 0.75, t, 1.4);
-    ornament(c, 4, 387, 619, 0.85, t, 2.3);
+    ornament(c, 4, width - 18, 619, 0.85, t, 2.3);
     ornament(c, 3, 18, 641, 0.55, t);
-    ornament(c, 0, 385, 644, 0.6, t);
+    ornament(c, 0, width - 20, 644, 0.6, t);
   }
   for (let n = 0; n < 16; n++) {
-    const x = (n % 2 ? 338 : 61) + 11 * sin(n * 17) + 3.3 * sin(t * 1.5 + n),
+    const x =
+        (n % 2 ? width - 67 : 61) + 11 * sin(n * 17) + 3.3 * sin(t * 1.5 + n),
       y = 622 - ((t * (11 + (n % 5)) + n * 64) % 300);
     const r = 0.8 + (n % 4) * 0.68;
     c.strokeStyle = "#a9ffffa6";

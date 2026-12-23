@@ -86,25 +86,41 @@ export function light(c: C, t: number, width: number, height: number) {
   caustics(c, t, width, height, 0.855);
   plankton(c, t, width, height);
 }
-export function ocean(c: C, g: Game, full = false) {
-  const width = full ? c.canvas.width / 2 : 357,
-    height = full ? 720 : 145,
+export function ocean(c: C, g: Game, full = false, span = 357) {
+  const width = full ? c.canvas.width / 2 : span,
+    height = full ? 720 : span > 400 ? 176 : 145,
     t = g.time;
   c.save();
   if (!full) {
-    c.translate(24, 43);
+    c.translate(24, span > 400 ? 12 : 43);
     c.beginPath();
     c.roundRect(0, 0, width, height, [23, 23, 2, 2]);
     c.clip();
   }
   c.imageSmoothingEnabled = true;
-  c.drawImage(width > height ? wide : bg, 0, 0, width, height);
+  if (!full && span > 400)
+    c.drawImage(
+      wide,
+      0,
+      wide.height * 0.24,
+      wide.width,
+      wide.height * 0.46,
+      0,
+      0,
+      width,
+      height,
+    );
+  else c.drawImage(width > height ? wide : bg, 0, 0, width, height);
   shafts(c, t, width, height);
   caustics(c, t, width, height, 0.865);
   school(g.mainWater, c, t, 0, height, width);
   school(g.mainWater, c, t, 2, height, width);
   c.save();
-  if (!full) c.translate(-24, -43);
+  if (!full)
+    c.translate(
+      span > 400 ? whalePose(t).x * (span / 405 - 1) : -24,
+      span > 400 ? -27 : -43,
+    );
   else {
     const p = whalePose(t),
       zoom = Math.min(1.7, width / 405);
@@ -124,12 +140,12 @@ export function ocean(c: C, g: Game, full = false) {
     c.strokeStyle = "#60def7";
     c.stroke();
     c.fillStyle = "#081e46b5";
-    c.fillRect(284, 119, 69, 22);
+    c.fillRect(width - 74, height - 26, 69, 22);
     c.font = 'bold 12px "Microsoft YaHei"';
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#fff7ce";
-    c.fillText("全屏观赏", 318, 130);
+    c.fillText("全屏观赏", width - 40, height - 15);
   } else if (g.controlsUntil > t) {
     c.globalAlpha = Math.min(1, (g.controlsUntil - t) * 2);
     c.fillStyle = "#062743c9";

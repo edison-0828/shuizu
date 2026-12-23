@@ -1,3 +1,9 @@
+import { sampleSwim } from "./swim";
+import { bottomDweller } from "./life/registry";
+import { baseId, total, morphs, accents } from "./catalog";
+import { upgradeCost } from "./economy";
+import { wingWater } from "./wingWater";
+import { wings, wingOf } from "./ranks";
 import { crest } from "./spotlight";
 import { drawFood } from "./feeding";
 import { layout, pieces, type Ornament } from "./exhibits";
@@ -62,7 +68,9 @@ export function scene(
     shafts(c, g.time, width, height);
     caustics(c, g.time, width, height, 0.61);
   }
-  if (i % 3) {
+  const wing = wingOf(g.save.tanks[i]);
+  if (wing) wingWater(c, wing, g.time, width, height, mini);
+  else if (i % 3) {
     c.fillStyle = i % 3 === 1 ? "#5638af50" : "#02ad9450";
     c.fillRect(0, 0, width, height);
   }
@@ -91,12 +99,30 @@ export function scene(
   for (const d of decor) if (d.y < 0.76) item(d);
   for (const [index, f] of ex.groups[i].entries()) {
     const yy = (f.y - 135) / 195;
+    if (bottomDweller(baseId(f.k))) {
+      const x = (0.07 + (f.x / 405) * 0.86) * width,
+        y =
+          (0.17 + ((325 - f.bed * 11 - 135) / 195) * 0.47) * height +
+          scale * 15 * f.size * f.density;
+      c.fillStyle = "#0923424d";
+      c.beginPath();
+      c.ellipse(
+        x,
+        y,
+        31 * scale * f.size * f.density,
+        5 * scale,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+    }
     paintFish(
       c,
       f,
       (0.07 + (f.x / 405) * 0.86) * width,
       (0.17 + yy * 0.47) * height,
-      mini ? 0.39 : scale * 1.88,
+      f.density * (mini ? 0.39 : scale * 1.88),
     );
 
     if (
@@ -151,7 +177,8 @@ export function garden(c: C, g: Game) {
     if (ex.tab !== "decor") {
       label(
         c,
-        "展缸 " +
+        wings[wingOf(t)].tank +
+          " " +
           (i + 1) +
           "  ·  " +
           ex.current.residents.length +
@@ -189,7 +216,7 @@ export function garden(c: C, g: Game) {
         673,
         w * 0.31,
         53,
-        t.level === 3 ? "已满级" : "升级 " + 25 * t.level + "金",
+        t.level === 3 ? "已满级" : "升级 " + upgradeCost(t.level) + "金",
         milk,
         14 * unit,
       );
@@ -210,6 +237,18 @@ export function garden(c: C, g: Game) {
         milk,
         13 * unit,
       );
+      morphs.forEach((str, m) =>
+        button(
+          c,
+          pos((m + 0.5) / 4),
+          151,
+          w * 0.228,
+          43,
+          str,
+          Math.floor((ex.page * 6) / total) === m ? accents[m] : milk,
+          15 * unit,
+        ),
+      );
       label(c, "暂养箱", pos(0.22), 260, 18, white);
       label(c, "待放", pos(0.455), 260, 13, white);
       label(c, "本缸", pos(0.586), 260, 13, white);
@@ -222,14 +261,15 @@ export function garden(c: C, g: Game) {
           available = ex.reserve(k);
         c.fillStyle = "#243f63";
         c.fillRect(pos(0.035), y + 26, w * 0.93, 1);
+        sampleSwim(icons[k], g.time, 1, k);
         paintFish(c, icons[k], pos(0.105), y, 0.87 * unit);
         label(
           c,
           name,
           pos(0.285),
           y,
-          (k >= 12 ? 10 : 13) * unit,
-          k >= 12 ? gold : white,
+          (k >= total ? 10 : 13) * unit,
+          k >= total ? gold : white,
         );
 
         const best = ex.current.scores![ex.bestSlot(k)],
@@ -259,7 +299,7 @@ export function garden(c: C, g: Game) {
         664,
         w * 0.46,
         45,
-        "完成   " + (ex.page + 1) + " / 4",
+        "完成   " + (ex.page + 1) + " / " + Math.ceil(kinds.length / 6),
         gold,
       );
       button(c, pos(0.855), 664, w * 0.21, 45, "▶");

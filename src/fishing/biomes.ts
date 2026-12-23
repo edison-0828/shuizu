@@ -3,10 +3,10 @@ import { ornament } from "../reefArt";
 import { wash, randomStream } from "./horizon";
 const { sin, cos, abs, round, floor } = Math;
 const beds: HTMLCanvasElement[] = [];
-export function bed(z: number) {
-  if (beds[z]) return beds[z];
+export function bed(z: number, width = 405) {
+  if (beds[z]?.width === width) return beds[z];
   const canvas = document.createElement("canvas");
-  canvas.width = 405;
+  canvas.width = width;
   canvas.height = 458;
   const c = canvas.getContext("2d")!,
     rand = randomStream(5384),
@@ -22,8 +22,8 @@ export function bed(z: number) {
   halo(c, 259, 0, 244, forest ? "#7fffd278" : "#ffdcbd7a");
   // Distant columns fade into the current before the foreground canopy.
   for (let j = 0; j < 3; j++)
-    for (let x = 0; x < 405; x += 2) {
-      const d = abs(x - 217) / 208;
+    for (let x = 0; x < width; x += 2) {
+      const d = abs(x - width * 0.53) / (width * 0.51);
       const h = round(
         99 +
           125 * d +
@@ -57,7 +57,7 @@ export function bed(z: number) {
     }
   for (let y = 334; y < 458; y++) {
     const v = y - 334,
-      x = 206 + 20 * sin(v * 0.072),
+      x = width / 2 + 20 * sin(v * 0.072),
       w = 12 + 0.87 * v + 9 * sin(y * 0.18) + rand() * 8;
     box(c, x - w, y, 2 * w, 1, forest ? "#217577" : "#86639d");
     for (let i = 0; i < w * 0.48; i++) {
@@ -72,7 +72,7 @@ export function bed(z: number) {
       );
     }
   }
-  for (const side of [0, 405]) {
+  for (const side of [0, width]) {
     const sign = side ? -1 : 1;
     for (let j = 0; j < 8; j++) {
       const x = side + sign * (j * 12 + floor(rand() * 24)),
@@ -118,7 +118,7 @@ export function bed(z: number) {
 
   if (forest) {
     // Map the warm stone highlights to the same blue-green moonlight as the canopy.
-    const p = c.getImageData(0, 0, 405, 458),
+    const p = c.getImageData(0, 0, width, 458),
       d = p.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i],
@@ -132,7 +132,7 @@ export function bed(z: number) {
     }
     c.putImageData(p, 0, 0);
     for (let j = 0; j < 18; j++) {
-      const x = (j % 2 ? 405 : 0) + (j % 2 ? -1 : 1) * (16 + rand() * 96),
+      const x = (j % 2 ? width : 0) + (j % 2 ? -1 : 1) * (16 + rand() * 96),
         y = round(341 + rand() * 114);
       ornament(c, j % 2 ? 1 : 4, x, y, 0.45 + rand() * 0.44, 0, j);
     }
@@ -238,11 +238,11 @@ function jelly(c: C, t: number, i: number) {
   for (let j = -3; j <= 3; j++) disk(c, j * 4, 2, 2, "#fff1e0");
   c.restore();
 }
-export function habitat(c: C, z: number, t: number) {
-  c.drawImage(bed(z), 0, 262);
+export function habitat(c: C, z: number, t: number, width = 405) {
+  c.drawImage(bed(z, width), 0, 262, width, 458);
   if (z === 2) {
     for (let i = 0; i < 12; i++) {
-      const x = i < 6 ? i * 15 : 405 - (i - 6) * 14;
+      const x = i < 6 ? i * 15 : width - (i - 6) * 14;
       kelp(
         c,
         x,
@@ -253,12 +253,18 @@ export function habitat(c: C, z: number, t: number) {
       );
     }
     for (let i = 0; i < 49; i++) {
-      const x = ((i * 61) % 405) + 7 * sin(t + i),
+      const x = ((i * 61) % width) + 7 * sin(t + i),
         y = 645 - ((i * 37 + t * 6) % 346);
       c.globalAlpha = 0.55 + 0.43 * sin(t * 2 + i);
       halo(c, x, y, 9, "#8effbf87");
       disk(c, x, y, 1, "#c8ffae");
     }
     c.globalAlpha = 1;
-  } else for (let i = 0; i < 3; i++) jelly(c, t, i);
+  } else
+    for (let i = 0; i < 3; i++) {
+      c.save();
+      c.translate(((width - 405) * (i + 0.5)) / 3, 0);
+      jelly(c, t, i);
+      c.restore();
+    }
 }

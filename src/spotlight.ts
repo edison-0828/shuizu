@@ -49,7 +49,7 @@ export function publicity(c: C, g: Game) {
   for (const f of g.hall.flashes) {
     const q = Math.min(1, f.age),
       x = f.x + (67 - f.x) * q * q,
-      y = f.y + (29 - f.y) * q - 72 * q * (1 - q);
+      y = (f.y - g.hall.camera.offset) * (1 - q) + 29 * q - 72 * q * (1 - q);
     c.save();
     c.globalAlpha = Math.min(1, f.age * 10, (1 - q) * 7);
     for (let i = 1; i <= 3; i++)
@@ -77,7 +77,14 @@ export function showReport(c: C, g: Game) {
   crest(c, 55, 124, t);
   label(c, "人气", 87, 124, 16, cream);
   label(c, "" + r.value, 140, 122, 25, gold);
-  label(c, "客流速度 +" + r.value + "%", 297, 124, 15, aqua);
+  label(
+    c,
+    "客流速度 +" + Math.round((r.flow - 1) * 100) + "%",
+    297,
+    124,
+    15,
+    aqua,
+  );
   for (let i = 0; i < 25; i++) {
     const x = 47 + i * 12.5;
     box(c, x, 147, 10, 11, "#254c6b");
@@ -89,9 +96,11 @@ export function showReport(c: C, g: Game) {
     c,
     "展鱼 " +
       r.display.appeal +
-      "   +   拍照热度 " +
-      r.buzz +
-      "     ·     上限 100",
+      "  ·  装修 " +
+      r.decor.popularity +
+      "  ·  热度 " +
+      (r.buzz + r.decorHeat) +
+      "  ·  上限 100",
     202,
     185,
     14,
@@ -100,20 +109,20 @@ export function showReport(c: C, g: Game) {
   label(c, "门票 " + h.price + " 金", 97, 241, 19, gold);
   label(
     c,
-    "基础 " + r.base + " 金  +  人气 " + r.premium + " 金",
+    "基础 " + r.base + " + 装修 " + r.decor.fee + " + 人气 " + r.premium,
     263,
     241,
-    14,
+    13,
     cream,
   );
   step(c, 31, 266, 343, 61, navy, 4);
-  const watching = h.guests.filter(
-    (v) => v.phase === "watch" || v.phase === "photo",
-  ).length;
+  const watching = g.halls
+    .flatMap((a) => a.guests)
+    .filter((v) => v.phase === "watch" || v.phase === "photo").length;
   [
     [watching, "围观中"],
     [s.starPhotos, "明星照"],
-    [s.premium + " 金", "累计门票加成"],
+    [s.premium + " 金", "累计人气加成"],
   ].forEach(([value, title], i) => {
     const x = [82, 186, 303][i];
     label(c, String(value), x, 286, 17, i === 2 ? gold : aqua);
@@ -170,10 +179,10 @@ export function showReport(c: C, g: Game) {
   }
   if (top.length < 3) {
     const y = [468, 503, 540][top.length];
-    label(c, "展出稀有鱼种、稀有花色或 640 分以上的鱼", 202, y + 8, 14, cream);
+    label(c, "展出稀有物种、稀有花色或 640 分以上的鱼", 202, y + 8, 14, cream);
     label(
       c,
-      "稀有鱼种 +12  ·  稀有花色 +16  ·  评分 +6 至 24",
+      "稀有物种 +12  ·  稀有花色 +16  ·  评分 +6 至 24",
       202,
       y + 33,
       13,
@@ -182,7 +191,7 @@ export function showReport(c: C, g: Game) {
     if (top.length < 2)
       label(
         c,
-        "三项可叠加，每 10 人气加价 1 金，不足 10 按 10 计",
+        "每满 20 人气，门票加 1 金，最多加 5 金",
         202,
         y + 62,
         12,
@@ -190,6 +199,6 @@ export function showReport(c: C, g: Game) {
       );
   }
   label(c, "明星照每张 +2 热度，上限 15，每 8 秒减 1", 202, 625, 13, cream);
-  label(c, "点击榜单看鱼  ·  暂养和放生不计入人气", 202, 649, 12, aqua);
+  label(c, "在展物种、数量和有鱼的展缸等级共同提升票价", 202, 649, 12, aqua);
   c.restore();
 }

@@ -1,7 +1,8 @@
-import { outfitView } from "./fishing/outfitView";
-import { reveal } from "./fishing/reveal";
+import { fishUI } from "./fishing/wide";
+import { folio } from "./folio";
+
 import { fishingScene } from "./fishing/scene";
-import { nurseryView } from "./nurseryView";
+
 import { seas } from "./catalog";
 import { region } from "./atlas";
 import { garden } from "./garden";
@@ -120,13 +121,11 @@ function mesh(x: number, y: number, r: number) {
 }
 export function render(g: Game) {
   if (g.fishing.open) {
-    fishingScene(c, g.fishing, g.effects, !!g.save.quiet);
-    if (g.landing.prize) reveal(c, g);
-    else if (g.fishing.hud) outfitView(c, g);
+    fishingScene(c, g.fishing, g.effects);
+    fishUI(c, g);
     return;
   }
-  if (g.nursery.open) return nurseryView(c, g);
-  if (g.atlas.page !== "closed") return g.atlas.render(c);
+  if (g.nursery.open || g.atlas.page !== "closed") return folio(c, g);
   if (g.watching && g.exhibits.index >= 0) return garden(c, g);
   if (g.watching) return ocean(c, g, true);
   if (!g.sea) return museum(c, g, hall);

@@ -37,6 +37,16 @@ export function person(c: C, v: Guest) {
     ],
     blush = "#e37861";
   const mode = id % 8;
+  // Step back, bend the knees, settle on the cushion and reverse before walking.
+  const rest = v.phase === "rest";
+  const settle = rest
+    ? smooth((v.elapsed - 0.14) / 0.59) * smooth((v.timer - 0.14) / 0.59)
+    : 0;
+  const bend = rest
+    ? smooth((v.elapsed - 0.29) / 0.46) * smooth((v.timer - 0.26) / 0.47)
+    : 0;
+  const lean = (settle - bend) * 0.19;
+  const swing = bend * Math.sin(t * 2.9);
   const photo =
     v.phase === "photo" ? smooth(v.elapsed / 0.42) * smooth(v.timer / 0.38) : 0;
   const pay =
@@ -83,7 +93,7 @@ export function person(c: C, v: Guest) {
     c.stroke();
   };
   c.save();
-  c.translate(v.sx, v.sy);
+  c.translate(v.sx, v.sy - settle * (child ? 25 : 24));
   c.scale((child ? 0.83 : 1) * (v.facing < -0.1 ? -1 : 1), child ? 0.83 : 1);
   c.lineCap = "round";
   for (let j = 0; j < 2; j++) {
@@ -96,14 +106,26 @@ export function person(c: C, v: Guest) {
   function leg(d: number) {
     const reach = d * step,
       raise = walking * Math.max(0, d * cos(v.stride)) * 3.3;
-    const x = d * (3.45 - 2.6 * face) + reach * 5.4 * face;
-    const y = -2 - raise + reach * (1 - face) * (back ? -2.3 : 2.3);
+    const x = d * (3.45 - 2.6 * face) + reach * 5.4 * face + d * bend * 1.6;
+    const y =
+      -2 +
+      bend * 2.2 +
+      swing * d * (child ? 1.6 : 0.5) -
+      raise +
+      reach * (1 - face) * (back ? -2.3 : 2.3);
     const hip = d * (3 - face * 2.1),
-      knee = (hip + x) * 0.5 + raise * face * 0.78;
+      knee = (hip + x) * 0.5 + raise * face * 0.78 + d * bend * 1.9;
     for (let j = 0; j < 2; j++) {
       const color = j ? (d > 0 ? "#40517a" : "#27375e") : navy;
-      limb(hip, -12 - bob, knee, -7 - raise * 0.38, 6 - j * 2.1, color);
-      limb(knee, -7 - raise * 0.38, x, y - 1, 5.7 - j * 2, color);
+      limb(
+        hip,
+        -12 - bob + bend * 1.8,
+        knee,
+        -7 - raise * 0.38 - bend * 2.5,
+        6 - j * 2.1,
+        color,
+      );
+      limb(knee, -7 - raise * 0.38 - bend * 2.5, x, y - 1, 5.7 - j * 2, color);
     }
     pill(x - 3.4, y - 2.5, 7.1 + face, 4.9, navy);
     box(x - 2.4, y - 0.6, 5 + face, 1.5, cream);
@@ -111,16 +133,17 @@ export function person(c: C, v: Guest) {
   }
   leg(-1);
   leg(1);
-  c.translate(step * 0.52, -bob - 0.9 * aim);
-  c.rotate(face * walking * 0.045 + sin(t * 2) * 0.012);
+  c.translate(step * 0.52, -bob - 0.9 * aim + bend * 1.8);
+  c.rotate(lean + swing * 0.018 + face * walking * 0.045 + sin(t * 2) * 0.012);
   function arm(d: number) {
     const lift = d === 1 ? Math.max(photo, pay, point) : photo * 0.78;
     const ax = d * (7 - 5 * face),
       ay = -21;
     const handX =
-      ax + d * (1.6 + 3 * lift) + face * (8 * lift - step * d * 5.3);
+      ax + d * (1.6 + 3 * lift - 4 * bend) + face * (8 * lift - step * d * 5.3);
     const handY =
-      -12.7 -
+      -12.7 +
+      bend * 2 -
       abs(step) * 0.96 -
       (d === 1 ? photo * 18 + pay * 7 + point * 14 : photo * 12);
     const elbowX = (ax + handX) * 0.5 + d * (1.1 + lift * 3.2);
@@ -171,7 +194,9 @@ export function person(c: C, v: Guest) {
   const look = aim * (v.gaze + 0.17 * sin(t * 1.93)) * (1 - 0.75 * photo);
   c.save();
   c.translate(look * 2.38 + face * 0.8, -32 - aim * 1.8);
-  c.rotate(0.138 * look + step * 0.025 - 0.05 * photo);
+  c.rotate(
+    0.138 * look - lean * 0.5 + bend * 0.06 + step * 0.025 - 0.05 * photo,
+  );
   if (mode === 2 || mode === 4 || mode === 6) {
     for (const d of [-1, 1]) {
       if (side && d > 0) continue;
@@ -213,7 +238,7 @@ export function person(c: C, v: Guest) {
     box(left, -4, 4, 4, hair);
     box(left + 4, -4, 3, 2, hair);
     pill(left - 2, 1, 4, 4, skin);
-    const blink = (t * 1.06) % 3.4 < 0.105;
+    const blink = (bend > 0.97 && v.elapsed < 2.34) || (t * 1.06) % 3.4 < 0.105;
     for (const d of [-1, 1]) {
       if (side && d < 0) continue;
       const x = side ? 6 : d * 4;
@@ -256,6 +281,20 @@ export function person(c: C, v: Guest) {
   c.restore();
   arm(1);
 
+  if (bend > 0.8) {
+    c.save();
+    c.globalAlpha = smooth((bend - 0.8) * 5);
+    c.translate(12, -54 + 1.2 * sin(t * 3));
+    pill(-9, -7, 19, 14, navy);
+    pill(-8, -6, 17, 12, "#b4fff2");
+    box(-5, -2, 3, 2, navy);
+    box(2, -2, 3, 2, navy);
+    box(-2, 2, 4, 1, navy);
+    box(-3, 1, 1, 1, navy);
+    box(2, 1, 1, 1, navy);
+    box(-4, 6, 3, 2, "#b4fff2");
+    c.restore();
+  }
   if (v.excited && v.phase === "watch" && v.elapsed < 1.35) {
     c.save();
     c.globalAlpha =

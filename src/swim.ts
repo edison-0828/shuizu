@@ -1,3 +1,4 @@
+import { strokes } from "./life/motion";
 import { baseId } from "./catalog";
 import type { Fish } from "./shoal";
 const { sin, cos, abs, exp, hypot } = Math;
@@ -29,6 +30,7 @@ const gaits = [
   gait(5.7, 0.64, 0.79, 7.5, 1.65, 7.4, 0.41, 2.2, 0.84), // parrotfish
   gait(8.2, 0.45, 1.35, 4.1, 0.48, 10, 0.81, 1.64, 0.27), // barracuda: stiff trunk
   gait(8.5, 0.78, 0.94, 10.6, 1.13, 10.4, 0.39, 3.6, 1.04),
+  ...strokes,
 ];
 export const gaitFor = (k: number) => gaits[baseId(k)];
 export function drive(f: Fish) {
@@ -44,7 +46,9 @@ export function pose(f: Fish, dt: number) {
   const follow = (v: number, target: number, rate: number) =>
     v + (target - v) * (1 - exp(-dt * rate));
   const rate = (g.turn * (f.feeding ? 1.32 : 1)) / Math.sqrt(f.size);
-  const goal = f.trapped ? f.dir : Math.tanh(f.vx / (f.feeding ? 15 : 10));
+  const goal = f.trapped
+    ? f.dir
+    : Math.tanh(f.vx / (f.feeding ? 15 : baseId(f.k) >= 12 ? 1.95 : 10));
   f.face = follow(f.face, goal, rate);
   f.trunk = follow(f.trunk, f.face, rate * 1.42);
   f.tailFace = follow(f.tailFace, f.trunk, rate * 1.13);

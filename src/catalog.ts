@@ -1,3 +1,4 @@
+import { additions } from "./life/registry";
 // IDs 0–5 are in existing save files. Keep IDs stable when adding species.
 export const seas = ["阳光浅滩", "彩虹珊瑚礁", "海草森林"];
 export const entries = [
@@ -97,15 +98,23 @@ export const entries = [
     lane: 352,
     habit: "喜欢在水草间穿行，游动时频繁变换高度。",
   },
+  ...additions,
 ];
 export const total = entries.length;
 export const baseId = (id: number) => id % total;
+export const morphs = ["原生色", "异色", "闪耀色", "幻彩色"];
+export const accents = ["#89efce", "#b9adff", "#ffda72", "#ff9ddd"];
+export const morphOf = (id: number) => Math.floor(id / total);
+export const morphName = (id: number) => morphs[morphOf(id)];
 export const kinds = [
   ...entries.map((e) => e.name),
   ...entries.map((e) => e.alt + "·" + e.name),
+  ...entries.map((e) => "闪耀·" + e.name),
+  ...entries.map((e) => "幻彩·" + e.name),
 ];
 export function speciesCount(stock: number[]) {
-  return entries.filter((_, i) => stock[i] || stock[i + total]).length;
+  return entries.filter((_, i) => morphs.some((_, m) => stock[i + m * total]))
+    .length;
 }
 export function population(zone: number) {
   const ids = entries

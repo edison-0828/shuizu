@@ -1,3 +1,5 @@
+import { current } from "./life/motion";
+import { bottomDweller, fixedShell } from "./life/registry";
 import { pose, gaitFor, drive } from "./swim";
 import { baseId, entries } from "./catalog";
 export { kinds } from "./catalog";
@@ -5,6 +7,8 @@ export const clamp = (n: number, a: number, b: number) =>
   Math.min(b, Math.max(a, n));
 const { sin, cos, abs, random, hypot } = Math;
 export class Fish {
+  density = 1;
+  bed = Math.random();
   feeding?: { x: number; y: number };
   chomp = 0;
   vx = 0;
@@ -48,7 +52,7 @@ export class Fish {
     public dir: number,
   ) {
     this.trunk = this.tipFace = this.tailFace = this.face = dir;
-    this.vx = dir * 32;
+    this.vx = fixedShell(baseId(k)) ? 0 : dir * 32;
   }
   update(
     dt: number,
@@ -104,6 +108,12 @@ export class Fish {
       this.launch = true;
     const t = this.clock;
     const gait = gaitFor(this.k);
+    const crowded = !sea && group.length > 5;
+    this.density +=
+      (Math.max(0.67, 1 - 0.052 * Math.max(0, group.length - 5)) -
+        this.density) *
+      (1 - Math.exp(-4 * dt)) *
+      (sea ? 0 : 1);
     const surge = drive(this) - 1 + gait.coast * 0.625;
     let dx =
         this.dir * (profile.speed * (1 + surge * 0.86) + 5 * cos(t * 0.78)),
@@ -112,11 +122,14 @@ export class Fish {
       if (b === this || b.trapped || b.air) continue;
       const u = this.x - b.x,
         v = this.y - b.y,
-        r = hypot(u, v) || 1;
-      if (r < 51) {
+        r = hypot(u, v * (crowded ? 1.55 : 1)) || 1;
+      if (crowded && r < 75) {
+        dx += (u / r) * (75 - r) * 1.85;
+        dy += (v / r) * (75 - r) * 3.1;
+      } else if (r < 51) {
         dx += (u / r) * (51 - r) * 2;
         dy += (v / r) * (51 - r) * 2;
-      } else if (r < 130 && baseId(b.k) === kind) {
+      } else if (!crowded && r < 130 && baseId(b.k) === kind) {
         dy += b.vy * 0.2 - v * 0.25;
         dx -= u * 0.18;
       }
@@ -143,6 +156,7 @@ export class Fish {
       dy = this.feeding.y;
       if (abs(dx) > 8) this.dir = Math.sign(dx);
     }
+    if (kind >= 12) ({ dx, dy } = current(this, kind, dx, dy, sea));
     const a =
       1 -
       Math.exp(
@@ -178,18 +192,40 @@ export class Fish {
     this.fear = 1;
   }
 }
+// New bottom residents settle in the widest available gap, keeping fixed shells apart.
+export function settle(f: Fish, others: Fish[]) {
+  if (!bottomDweller(baseId(f.k))) return f;
+  const occupied = others.filter((o) => o !== f && bottomDweller(baseId(o.k)));
+  let gap = -1;
+  for (let x = 48; x <= 356; x += 7) {
+    const space = Math.min(
+      ...occupied.map((o) => Math.abs(x - o.x)),
+      (fixedShell(baseId(f.k)) ? 136 : 188) - Math.abs(x - 202) * 0.85,
+    );
+    if (space > gap) {
+      gap = space;
+      f.x = x;
+    }
+  }
+  f.y = 325 - f.bed * 11;
+  return f;
+}
 export function spawn(list: number[], sea: boolean) {
-  return list.map(
-    (k, i) =>
-      new Fish(
-        k,
-        64 + ((i * 113) % 280),
-        sea
-          ? baseId(k) === 4
-            ? 158
-            : clamp(entries[baseId(k)].lane + ((i * 71) % 200) - 100, 188, 555)
+  const group: Fish[] = [];
+  list.forEach((k, i) => {
+    const f = new Fish(
+      k,
+      64 + ((i * 113) % 280),
+      sea
+        ? baseId(k) === 4
+          ? 158
+          : clamp(entries[baseId(k)].lane + ((i * 71) % 200) - 100, 188, 555)
+        : bottomDweller(baseId(k))
+          ? 320
           : 160 + ((i * 59) % 144),
-        i % 2 ? 1 : -1,
-      ),
-  );
+      i % 2 ? 1 : -1,
+    );
+    group.push(sea ? f : settle(f, group));
+  });
+  return group;
 }

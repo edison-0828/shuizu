@@ -1,115 +1,25 @@
+import { panorama } from "./wide";
+import { screenFit } from "../viewport";
 import type { Feedback } from "./feedback";
 import { waterFx } from "./spray";
-import { seas } from "../catalog";
-import { controls } from "./controls";
-import { Fishing, wave } from "./tide";
 import { skiff } from "./skiff";
 import { angler } from "./angler";
-import { skySea, below, foam } from "./coast";
+import { Fishing, wave } from "./tide";
+import { foam } from "./coast";
 import { tackle } from "./tackle";
-import {
-  label,
-  step,
-  box,
-  line,
-  disk,
-  ink,
-  cream,
-  brass,
-  type C,
-} from "./pixels";
+import type { C } from "./pixels";
 const boat = document.createElement("canvas");
 boat.width = 600;
 boat.height = 494;
 const layer = boat.getContext("2d")!;
-function hud(c: C, z: number, quiet: boolean) {
-  function plate(x: number, w: number) {
-    step(c, x, 15, w, 35, ink, 4);
-    step(c, x + 1.5, 16.5, w - 3, 31, brass, 3);
-    step(c, x + 3, 18, w - 6, 28, "#0e3761", 2);
-    box(c, x + 6, 18, w - 12, 1, "#7ccfed");
-  }
-  plate(12, 74);
-  label(c, "‹ 返航", 49, 32, 14, cream);
-  plate(135, 135);
-  label(c, seas[z], 214, 32, 16, cream);
-  const x = 156;
-  for (let j = 0; j < 8; j++) {
-    const a = (j * Math.PI) / 4;
-    line(
-      c,
-      brass,
-      1.7,
-      x + Math.cos(a) * 7,
-      32 + Math.sin(a) * 7,
-      x + Math.cos(a) * 9,
-      32 + Math.sin(a) * 9,
-    );
-  }
-  disk(c, x, 32, 5, brass);
-  disk(c, x - 1, 31, 3, "#fff386");
-  if (z === 2) {
-    box(c, x - 11, 20, 22, 24, "#0e3761");
-    disk(c, x, 32, 8, "#c8fff3");
-    disk(c, x - 3, 29, 7, "#0e3761");
-    disk(c, x - 5, 29, 1, cream);
-  }
-  if (z === 1) {
-    disk(c, x, 32, 6, "#fc8b88");
-    box(c, x - 7, 34, 14, 1, cream);
-  }
-
-  plate(294, 42);
-  step(c, 303, 28, 6, 9, cream, 1);
-  c.fillStyle = cream;
-  for (let j = 0; j < 6; j++) box(c, 308 + j, 28 - j, 1.1, 9 + 2 * j, cream);
-  if (quiet) {
-    line(c, "#ff876f", 2, 318, 28, 326, 36);
-    line(c, "#ff876f", 2, 326, 28, 318, 36);
-  } else
-    for (const r of [5, 9]) {
-      c.beginPath();
-      c.arc(315, 32, r, -0.92, 0.92);
-      c.strokeStyle = "#8effe3";
-      c.lineWidth = 1.8;
-      c.stroke();
-    }
-  plate(351, 42);
-  line(
-    c,
-    cream,
-    1.8,
-    360,
-    32,
-    365,
-    27,
-    372,
-    25,
-    379,
-    27,
-    384,
-    32,
-    379,
-    37,
-    372,
-    39,
-    365,
-    37,
-    360,
-    32,
-  );
-  disk(c, 372, 32, 4, "#68f6f2");
-  disk(c, 372, 32, 2, ink);
-  box(c, 371, 30, 1, 1, "white");
-}
-export function fishingScene(c: C, f: Fishing, fx: Feedback, quiet: boolean) {
+export function fishingScene(c: C, f: Fishing, fx: Feedback) {
   const rig = f.pose,
     p = rig.p,
     t = f.time;
   c.save();
   c.imageSmoothingEnabled = false;
-  skySea(c, t, f.duel.zone);
-  below(c, t, f.duel.zone);
+  panorama(c, t, f.duel.zone);
+  c.translate((screenFit.width - 405) / 2, 0);
   layer.setTransform(2, 0, 0, 2, 220, 462);
   layer.clearRect(-110, -231, 300, 247);
   layer.imageSmoothingEnabled = false;
@@ -152,7 +62,6 @@ export function fishingScene(c: C, f: Fishing, fx: Feedback, quiet: boolean) {
     c.restore();
     return;
   }
-  if (f.hud) controls(c, f.duel);
-  if (f.hud) hud(c, f.duel.zone, quiet);
+
   c.restore();
 }

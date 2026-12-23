@@ -15,7 +15,7 @@ import { type Prize, quality, ranks } from "./prize";
 import { type Fish } from "../shoal";
 import { paintFish } from "../fishArt";
 import { sampleSwim } from "../swim";
-import { baseId, entries, total } from "../catalog";
+import { baseId, entries, total, morphName, kinds } from "../catalog";
 import { ornament } from "../reefArt";
 import { ease } from "./duel";
 const { sin, cos, PI } = Math;
@@ -258,7 +258,17 @@ export function face(
       t,
       212 + 7 * sin(t * 1.4),
       245 + 6 * sin(t * 2),
-      k === 6 ? 3.08 : k === 8 ? 3.2 : k === 10 ? 3.35 : k === 4 ? 3.58 : 4.05,
+      k >= 12
+        ? 3.53
+        : k === 6
+          ? 3.08
+          : k === 8
+            ? 3.2
+            : k === 10
+              ? 3.35
+              : k === 4
+                ? 3.58
+                : 4.05,
     );
   if (bloom < 1) draw(k);
   if (bloom > 0) {
@@ -294,13 +304,13 @@ export function face(
   }
   if (p.species >= 350) {
     step(c, 76, 165, 70, 22, navy);
-    label(c, "稀有鱼种", 111, 177, 13, gold);
+    label(c, "稀有物种", 111, 177, 13, gold);
   }
   if (rare && bloom > 0.55) {
     step(c, 247, 165, 82, 22, "#632166");
-    label(c, "稀有花色", 288, 177, 14, "#fff1ac");
+    label(c, morphName(p.id), 288, 177, 14, "#fff1ac");
   }
-  const name = (rare && bloom > 0.55 ? e.alt + " · " : "") + e.name;
+  const name = rare && bloom > 0.55 ? kinds[p.id] : e.name;
   label(c, name, 202, 372, 23, cream);
   step(c, 71, 395, 263, 118, "#061d40", 5);
   const n = Math.round(ease((a - (rare ? 0.58 : 0.12)) / 0.84) * p.score);
@@ -311,7 +321,7 @@ export function face(
   box(c, 84, 448, (237 * n) / 1000, 5, col);
   [p.species, p.colour, p.form, p.skill].forEach((v, i) => {
     const x = 113 + 60 * i;
-    label(c, ["鱼种", "花色", "品相", "钓技"][i], x, 471, 13, "#a5d1e7");
+    label(c, ["物种", "花色", "品相", "钓技"][i], x, 471, 13, "#a5d1e7");
     label(c, String(v), x, 494, 17, cream);
   });
   label(

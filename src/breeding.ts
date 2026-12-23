@@ -1,86 +1,113 @@
+import { register } from "./life/individuals";
 import type { Game } from "./game";
-import { total, entries } from "./catalog";
-import { clamp } from "./shoal";
+import { hatch, special, type Hatchling } from "./hatchery/genetics";
+import {
+  stage,
+  burstAt,
+  intro,
+  revealEnd,
+  duration,
+} from "./hatchery/timeline";
+export { duration } from "./hatchery/timeline";
 
 export type Brood = {
   parents: number[];
-  children: { id: number; origin: string }[];
+  parentUids?: number[];
+  children: Hatchling[];
   started: number;
   elapsed: number;
+  shown?: number;
 };
-export const duration = 68;
-export const stages = ["配对", "产卵", "孵化", "破壳", "成长", "成鱼"];
-export function stage(t: number) {
-  return [4, 10, 20, 26, duration].filter((n) => t >= n).length;
-}
-export function odds(pair: number[]) {
-  const n = pair.filter((k) => k >= total).length;
-  return { inherit: [0, 45, 88][n], mutation: [6, 5, 2][n] };
-}
-export function offspring(pair: number[], roll: number) {
-  const { inherit, mutation } = odds(pair),
-    rare = roll < inherit + mutation;
-  return {
-    id: (pair[0] % total) + (rare ? total : 0),
-    origin: roll < inherit ? "稀有遗传" : rare ? "稀有变异" : "原色",
-  };
-}
 export class Nursery {
   open = false;
-  species = 0;
-  pair = [0, 0];
+  page = 0;
+  slot = 0;
+  ids: number[] = [];
   replay = -1;
-  adultClock = 0;
   constructor(private g: Game) {
     const s = g.save;
     s.hatched ??= 0;
-    if (this.brood) {
-      this.pair = [...this.brood.parents];
-      this.species = this.pair[0] % total;
-      this.advance(0);
-    } else this.choose(0);
+    this.ids =
+      this.brood?.parentUids?.slice() ??
+      this.visible.slice(0, 2).map((a) => a.uid);
+    if (this.brood) this.advance(0);
   }
   get brood() {
     return this.g.save.brood;
   }
-  get time() {
-    return this.replay >= 0 ? this.replay : (this.brood?.elapsed ?? 0);
+  get visible() {
+    const list = this.g.save.individuals ?? [];
+    const end = Math.max(0, list.length - this.page * 6);
+    return list.slice(Math.max(0, end - 6), end).reverse();
   }
-  count(id: number) {
+  get pages() {
+    return Math.max(1, Math.ceil((this.g.save.individuals?.length ?? 0) / 6));
+  }
+  get pair() {
     return (
-      this.g.exhibits.reserve(id) +
-      this.g.save.exhibits.reduce(
-        (n, e) => n + e.residents.filter((k) => k === id).length,
-        0,
+      this.brood?.parents ??
+      this.ids.map(
+        (id) => this.g.save.individuals!.find((a) => a.uid === id)!.kind,
       )
     );
   }
   get valid() {
-    const [a, b] = this.pair;
     return (
-      a % total === b % total &&
-      this.count(a) >= (a === b ? 2 : 1) &&
-      this.count(b) > 0
+      this.ids.length === 2 &&
+      this.ids[0] !== this.ids[1] &&
+      this.ids.every((id) => this.g.save.individuals?.some((a) => a.uid === id))
     );
   }
-  choose(i: number) {
-    this.species = (i + total) % total;
-    const k = this.species;
-    const a = this.count(k),
-      b = this.count(k + total);
-    this.pair = [a || !b ? k : k + total, b ? k + total : k];
+  get time() {
+    return this.replay >= 0 ? this.replay : (this.brood?.shown ?? 0);
+  }
+  get ready() {
+    return (
+      this.brood?.elapsed === duration &&
+      this.time === duration &&
+      this.replay < 0
+    );
+  }
+  get report() {
+    const t = this.time;
+    return {
+      pair: this.pair,
+      ids: this.brood ? this.brood.parentUids : this.ids,
+      slot: this.slot,
+      page: this.page,
+      valid: this.valid,
+      time: t,
+      elapsed: this.brood?.elapsed,
+      replay: this.replay,
+      ready: this.ready,
+      children: this.brood?.children.map((a, i) =>
+        t >= burstAt(i) ? a.id : null,
+      ),
+    };
+  }
+  pick(uid: number) {
+    if (this.brood || !this.g.save.individuals?.some((a) => a.uid === uid))
+      return;
+    if (this.ids[1 - this.slot] === uid) {
+      this.ids.reverse();
+      this.slot = 1 - this.slot;
+      return;
+    }
+    this.ids[this.slot] = uid;
+    this.slot = 1 - this.slot;
+    this.g.ping(460);
   }
   start() {
     if (this.brood || !this.valid) return;
-    this.adultClock = 0;
+    const parents = this.pair;
     this.g.until = 0;
     this.g.save.brood = {
-      parents: [...this.pair],
-      children: Array.from({ length: 3 }, () =>
-        offspring(this.pair, Math.random() * 100),
-      ),
+      parents,
+      parentUids: this.ids.slice(),
+      children: Array.from({ length: 3 }, () => hatch(parents)),
       started: Date.now(),
       elapsed: 0,
+      shown: 0,
     };
     this.g.persist();
     this.g.ping(490);
@@ -88,70 +115,111 @@ export class Nursery {
   advance(dt: number) {
     const b = this.brood;
     if (!b) return;
-    const before = stage(b.elapsed);
-    b.elapsed = clamp(
-      Math.max((Date.now() - b.started) / 1000, b.elapsed + dt),
-      0,
+    if (b.elapsed >= duration && b.shown === duration && this.replay < 0)
+      return;
+    const prev = this.time,
+      old = stage(b.elapsed);
+    b.elapsed = Math.min(
       duration,
+      Math.max((Date.now() - b.started) / 1000, b.elapsed + dt),
     );
-    if (before === 5) this.adultClock += dt;
-    if (before !== stage(b.elapsed)) {
-      this.g.persist();
-      if (this.open) this.g.ping(260 + stage(b.elapsed) * 65);
-    }
+    // Growth uses wall time. Pause unseen reveal scenes while away or offline.
+    const shown = b.shown ?? Math.min(b.elapsed, intro);
+    if (b.elapsed <= intro || shown >= revealEnd) b.shown = b.elapsed;
+    else
+      b.shown = Math.min(
+        b.elapsed,
+        Math.max(intro, shown) +
+          (this.open ? Math.min(dt, Math.max(0, b.elapsed - intro)) : 0),
+      );
     if (this.replay >= 0) {
-      this.replay += dt * (this.replay < 26 ? 1.5 : 4);
+      this.replay += dt * (prev < intro ? 2.5 : prev < revealEnd ? 1 : 4);
       if (this.replay >= duration) this.replay = -1;
     }
+    if (b.shown >= revealEnd) b.shown = b.elapsed;
+    const t = this.time;
+    if (this.open && dt > 0) {
+      if (stage(prev) !== stage(t)) this.g.ping(280 + stage(t) * 70);
+      if (prev < revealEnd && t >= intro)
+        b.children.forEach((child, i) => {
+          const notes = special(child.id)
+            ? [523, 659, 784, 1047, 1319]
+            : [440, 660];
+          notes.forEach((f, j) => {
+            const at = burstAt(i) + j * 0.135;
+            if (prev < at && t >= at) this.g.ping(f);
+          });
+        });
+    }
+    if (old !== stage(b.elapsed) || stage(prev) !== stage(t)) this.g.persist();
   }
   close() {
     this.open = false;
     this.replay = -1;
     this.g.until = 0;
+    if (this.brood) this.g.persist();
   }
   collect() {
     const b = this.brood;
-    if (!b || b.elapsed < duration || this.replay >= 0) return;
-    for (const baby of b.children) this.g.save.stock[baby.id]++;
+    if (!b || !this.ready) return;
+    for (const baby of b.children) {
+      this.g.save.stock[baby.id]++;
+      register(this.g.save, baby.id, "繁育", {
+        parents: b.parents,
+        parentUids: b.parentUids,
+        origin: baby.origin,
+      });
+    }
     this.g.save.hatched += b.children.length;
+    this.g.journal.record(
+      "breed",
+      b.children.map((a) => a.id),
+    );
     this.g.save.brood = undefined;
     this.g.exhibits.page = Math.floor(b.children[0].id / 6);
+    this.page = this.slot = 0;
+    this.close();
     this.g.persist();
     this.g.ping(680);
-    this.close();
-    this.g.note(entries[this.species].name + " × 3 已入暂养箱");
+    this.g.note("3 只新伙伴已入暂养箱，图鉴已更新");
   }
   down(x: number, y: number) {
-    if (y < 69 && x < 102) {
-      this.close();
-      return;
-    }
-    if (this.brood) {
-      if (y >= 625 && y <= 698) {
-        if (this.replay >= 0) this.replay = -1;
-        else if (this.brood.elapsed >= duration) {
-          if (x < 147) this.replay = 0;
-          else this.collect();
+    if (x < 0 || x > 1100) return;
+    if (y >= 28 && y < 92 && x < 160) return this.close();
+    const b = this.brood;
+    if (b) {
+      if (y < 603 || y > 678) return;
+      if (this.replay >= 0) {
+        if (x >= 735) this.replay = -1;
+        return;
+      }
+      if (this.ready) {
+        if (x >= 735) this.collect();
+        else if (x >= 488 && x < 715) this.replay = 0;
+      } else if (x >= 735) {
+        if (
+          this.time >= intro &&
+          this.time < revealEnd &&
+          b.elapsed >= revealEnd
+        ) {
+          b.shown = b.elapsed;
+          this.g.persist();
         } else this.close();
       }
       return;
     }
-    if (y >= 72 && y <= 130) {
-      if (x < 88) this.choose(this.species - 1);
-      else if (x > 317) this.choose(this.species + 1);
+    if (x < 536) {
+      if (y >= 152 && y < 410) this.slot = x < 268 ? 0 : 1;
+      if (y >= 575 && y <= 651 && x >= 22 && x <= 510) this.start();
       return;
     }
-    if (y >= 417 && y <= 535) {
-      const slot = x < 202 ? 0 : 1,
-        id = this.species + (y >= 477 ? total : 0);
-      if (!this.count(id)) return this.g.note("暂未收集这种花色");
-      this.pair[slot] = id;
-      this.g.until = 0;
-      return;
-    }
-    if (y >= 635 && y <= 695) {
-      if (this.valid) this.start();
-      else this.g.note("同一尾鱼不能重复配对");
+    if (y >= 172 && y < 568) {
+      const i = Math.floor((y - 172) / 132) * 2 + (x >= 815 ? 1 : 0);
+      const a = this.visible[i];
+      if (a) this.pick(a.uid);
+    } else if (y >= 583 && y <= 650) {
+      if (x < 699) this.page = Math.max(0, this.page - 1);
+      if (x >= 932) this.page = Math.min(this.pages - 1, this.page + 1);
     }
   }
 }
