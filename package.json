@@ -1,0 +1,10 @@
+{
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "build": "tsc && esbuild src/main.ts --bundle --outfile=game.js"
+  }
+}
