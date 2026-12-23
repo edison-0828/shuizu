@@ -111,7 +111,16 @@ window.onkeydown = (e) => {
 };
 fit();
 window.onresize = fit;
-select(0);
+const params = new URLSearchParams(location.search);
+const focus = Number(params.get("focus"));
+select(Number.isInteger(focus) && focus >= 0 && focus <= 5 ? focus : 0);
+if (params.get("night") === "1") {
+  document.getElementById("sun")!.click();
+  shared.sun.value = 0.27;
+}
+document
+  .getElementById("back")!
+  .setAttribute("href", "index.html" + location.hash);
 let prev = performance.now();
 function frame(now: number) {
   if (!document.hidden) {

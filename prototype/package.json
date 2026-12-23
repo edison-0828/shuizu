@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "tsc && esbuild src/main.ts --bundle --minify --outfile=aquarium.js"
+    "build": "tsc && esbuild src/main.ts --bundle --minify --outfile=aquarium.js && esbuild src/hall/main.ts --bundle --minify --outfile=hall.js"
   },
   "keywords": [],
   "author": "",

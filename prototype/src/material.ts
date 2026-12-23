@@ -8,12 +8,14 @@ export function skin(species = 0, glass = false) {
       visibility: { value: 1 },
       beat: { value: 0 },
       turn: { value: 0 },
+      tankDepth: { value: 0 },
+      tankCenter: { value: 0 },
     },
     side: T.DoubleSide,
     transparent: glass,
     depthWrite: !glass,
     vertexShader: `
- uniform float kind,clock,beat,turn;
+ uniform float kind,clock,beat,turn,tankDepth,tankCenter;
  attribute vec3 tint;attribute vec2 detail;
  varying vec3 P,N,L,C; varying vec2 A;
  void main(){
@@ -45,7 +47,20 @@ export function skin(species = 0, glass = false) {
  p.y+=flex*.08*cos(beat*1.62+x*2.);
  p.y-=smoothstep(.61,.84,x)*(1.-smoothstep(-.09,-.015,p.y))*.012*(1.+sin(beat*.71));p.y+=.009*sin(beat*1.5+x*3.)*tail;
  }
+
+ // Curve the trailing spine along the end glass during tight U turns.
+ if(tankDepth>0. && kind==1.){
+ float lateral=abs(normalize(modelMatrix[0].xyz).z);
+ float bend=smoothstep(.47,1.,lateral)*max(0.,-p.x-.26);
+ p.x+=.61*bend*bend;
+ p.z-=.72*bend*bend;
+ }
  P=(modelMatrix*vec4(p,1.)).xyz;
+ if(tankDepth>0.){
+ float dz=P.z-modelMatrix[3].z;
+ float limit=tankDepth-abs(modelMatrix[3].z-tankCenter);
+ if(kind==1. && abs(dz)>limit*.8)P.z=modelMatrix[3].z+sign(dz)*limit*(.8+.19*tanh((abs(dz)/limit-.8)*5.));
+ }
  N=mat3(modelMatrix)*normal;
  L=position;C=tint;A=detail;
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -53,7 +68,7 @@ export function skin(species = 0, glass = false) {
     fragmentShader:
       waterLib +
       `
- uniform vec4 shadows[5];uniform float kind,visibility;
+ uniform float tankDepth;uniform vec4 shadows[5];uniform float kind,visibility;
  varying vec3 P,N,L,C;varying vec2 A;
  float lineAt(float d,float sz){return 1.-smoothstep(sz-.006,sz+.006,abs(d));}
  void main(){
@@ -139,7 +154,7 @@ export function skin(species = 0, glass = false) {
  }
  if(kind==0.&&tag<6.)col*=mix(vec3(.68,.84,.95),vec3(1.07,1.05,1.04),.41+level);
  float fog=1.-exp(-max(0.,-P.z+.48)*.113);
- if(kind==0.)fog=max(fog,.93*(1.-smoothstep(-16.,-6.,P.z)));col=mix(col,deep(P),fog);
+ if(kind==0.)fog=max(fog,.93*(1.-smoothstep(-16.,-6.,P.z)));if(tankDepth==0.)col=mix(col,deep(P),fog);
  if(kind>0.&&kind!=5.)col*=.82+.18*smoothstep(.0,.32,abs(dot(n,V)));
  col*=mix(vec3(.37,.51,.85),vec3(1.),sun);
  if(kind==5.)col+=vec3(.24,.32,.31)*(1.-sun);

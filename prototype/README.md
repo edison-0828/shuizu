@@ -1,8 +1,15 @@
-# 我的水族世界 · 珊瑚浅湾
+# 我的水族世界 · 海风大厅与珊瑚浅湾
 
-阶段 0.1 的独立 Three.js 观赏原型，基于主游戏提交 391691b。直接打开本目录的 **index.html**。仓库根目录的 index.html 仍为经营游戏。原型不读取和修改经营存档，不需要服务器或外部素材下载。
+阶段 0.2 的独立 Three.js 横屏原型，基于主游戏提交 391691b。直接打开本目录的 **index.html**。仓库根目录的 index.html 仍为经营游戏。原型不读取和修改经营存档，不需要服务器或外部素材下载。
 
-## 操作
+## 海风大厅 · 0.2
+
+- 单指或鼠标拖动旋转和俯仰。滚轮、双指捏合或底部按钮缩放。双指同向拖动、右键拖动或按住 Shift 拖动平移。全景或 Esc 重置镜头。
+- 轻点鲸鲨、珊瑚或水母缸，进入 bay.html 的对应生物特写。三个入口共享 0.1 观赏场景。点击左上角返回大厅，恢复进入前的时间、视角、暂停与光照设置。
+- 点空地隐藏或恢复界面。右上角切换昼夜、暂停和全屏。N 切换光照，空格暂停。昼夜是手动调光。
+- 19 位游客沿四条预设路线行走、停留和拍照。没有自主避障、购票和收入结算。玻璃使用视角相关高光，地面使用低分辨率镜像渲染和接触阴影。倒影略去微小生物和气泡，持续低帧率时自动降低画布分辨率。
+
+## 珊瑚浅湾 · 0.1
 
 - 点击下方名称切换全景与五个观察目标，键盘 0–5 也可切换。
 - 拖动改变机位，双指捏合或滚轮缩放。跟随模式可以从更宽的角度观赏。再次选择当前目标恢复默认机位。
@@ -11,10 +18,16 @@
 
 ## 开发
 
-在 prototype 目录运行 `npm ci`，然后执行 `npm run build`。构建会先检查 TypeScript，再用 esbuild 生成可离线打开的 aquarium.js。发布原型时一起保留 index.html、aquarium.js 和 THREE-LICENSE.txt。没有修改主工程依赖。
+在 prototype 目录运行 `npm ci`，然后执行 `npm run build`。构建会先检查 TypeScript，再用 esbuild 分别生成 hall.js 和 aquarium.js。发布原型时一起保留 index.html、bay.html、hall.js、aquarium.js 和 THREE-LICENSE.txt。没有修改主工程依赖。
 
 | 源文件 | 职责 |
 |---|---|
+| src/hall/main.ts | 大厅入口、渲染循环、画幅和页面往返 |
+| src/hall/orbit.ts | 正交镜头、触控和鼠标手势 |
+| src/hall/solids.ts、src/hall/interior.ts | 共用几何、光照、建筑、灯具和陈设 |
+| src/hall/exhibits.ts | 玻璃、水色、气泡、造景与巡游 |
+| src/hall/guests.ts | 游客造型、路径与肢体动画 |
+| src/hall/marble.ts | 地砖、罗盘拼花、镜面渲染和光斑 |
 | src/main.ts | 观赏入口、画幅、时间、控件和自适应分辨率 |
 | src/geometry.ts、src/species.ts | 参数化索引网格、躯干截面、鳍条、眼部、水母伞体和触须 |
 | src/patrol.ts | 分种巡游路径、速度、转向与相位 |
@@ -27,8 +40,9 @@
 
 ## 回归检查
 
-可调用 window.advanceTime(ms) 进行单次推进，window.render_game_to_text() 输出镜头、时间、目标位置、内部渲染尺寸和绘制统计。直接使用 WebGL 画布的 toDataURL 截图时，访问 index.html?capture 来保留绘制缓冲。正常游玩不必启用此选项。截图测试可在加载前暂停 requestAnimationFrame 来固定时间。
+可调用 window.advanceTime(ms) 进行单次推进，window.render_game_to_text() 输出镜头、时间、目标位置、内部渲染尺寸和绘制统计。直接使用 WebGL 画布的 toDataURL 截图时，访问 index.html?capture 或 bay.html?capture 来保留绘制缓冲。大厅截图模式只随 advanceTime 推进。正常游玩不必启用此选项。截图测试可在加载前暂停 requestAnimationFrame 来固定时间。
 
+0. 从大厅分别进入三个展缸再返回。核对镜头与昼夜，检查旋转到背面时背墙隐藏，平移、缩放和复位正常。
 1. 逐一跟随五种生物，切回全景。检查鲸鲨的宽头、鳃裂与摆尾，观察蝠鲼翼缘滞后和水母收缩节奏。
 2. 暂停后拖动和缩放，确认时间停止而镜头可以移动。点击水域两次，控件恢复。
 3. 切换昼夜、横竖持、全屏和后台恢复。检查小屏按钮、触控方向和前景遮挡。
