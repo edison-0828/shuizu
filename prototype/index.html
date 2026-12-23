@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>珊瑚浅湾 · 我的水族世界</title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #05213a;
+        overflow: hidden;
+        user-select: none;
+        touch-action: none;
+      }
+      main {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        overflow: hidden;
+        color: #fff7dc;
+        font:
+          bold clamp(12px, 2.35vmin, 20px) "Microsoft YaHei",
+          sans-serif;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+      header,
+      nav,
+      aside {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 0.45em;
+        transition: 0.3s;
+        z-index: 2;
+      }
+      header,
+      nav,
+      aside button {
+        border: 2px solid #9ee9e09c;
+        background: #05213cce;
+        box-shadow:
+          0 3px #02193699,
+          inset 0 0 0 2px #112c47;
+        border-radius: 0.67em;
+      }
+      button {
+        color: inherit;
+        font: inherit;
+        border: none;
+        background: none;
+        cursor: pointer;
+        border-radius: 0.43em;
+        padding: 0.52em 0.96em;
+        white-space: nowrap;
+      }
+      nav {
+        left: 50%;
+        bottom: 4%;
+        transform: translateX(-50%);
+        padding: 0.35em;
+        gap: 0.15em;
+      }
+      header {
+        left: 2.6%;
+        top: 4.5%;
+        padding: 0.58em 1em;
+        letter-spacing: 0.08em;
+      }
+      aside {
+        right: 2.6%;
+        top: 4.5%;
+      }
+      aside button {
+        width: 2.65em;
+        height: 2.65em;
+        padding: 0;
+      }
+      button:hover {
+        background: #15617a;
+      }
+      button[aria-pressed="true"] {
+        color: #162a46;
+        background: #ffcf70;
+        box-shadow:
+          inset 0 2px #fff5b8,
+          inset 0 -3px #d48b44;
+      }
+      .hide header,
+      .hide nav,
+      .hide aside {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      header svg {
+        width: 1.7em;
+        height: 1.5em;
+        fill: #89f3df;
+      }
+      aside button {
+        display: grid;
+        place-items: center;
+      }
+      aside svg {
+        width: 1.32em;
+        height: 1.32em;
+        fill: currentColor;
+      }
+      .night .sun,
+      .moon,
+      .play,
+      .pause .stop {
+        display: none;
+      }
+      .night .moon,
+      .pause .play {
+        display: block;
+      }
+      nav button:first-child:before {
+        content: "";
+        display: inline-block;
+        width: 0.6em;
+        height: 0.6em;
+        background: currentColor;
+        transform: rotate(45deg);
+        margin-right: 0.59em;
+      }
+      @media (max-height: 490px) {
+        nav {
+          bottom: 2.6%;
+        }
+        nav button {
+          padding: 0.73em 1em;
+        }
+        header,
+        aside {
+          top: 3%;
+        }
+      }
+
+      @media (orientation: landscape) {
+        header {
+          left: max(2.6%, env(safe-area-inset-left));
+        }
+        aside {
+          right: max(2.6%, env(safe-area-inset-right));
+        }
+        nav {
+          bottom: max(3%, env(safe-area-inset-bottom));
+        }
+      }
+      @media (max-width: 640px) and (orientation: landscape),
+        (max-height: 640px) and (orientation: portrait) {
+        nav button {
+          padding: 0.6em 0.54em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas></canvas>
+      <header>
+        <svg viewBox="0 0 26 22" aria-hidden="true">
+          <path
+            d="M0 16h3v-3h4v-3h6V8h-3V6H7V4h8v2h4v3h3v4h-4v2h-4v2H8v-2H5v3H0zm1 4h9v-2h6v-2h6v-2h4v4h-7v2h-6v2H1z"
+          /></svg
+        >珊瑚浅湾
+      </header>
+      <aside>
+        <button id="sun" aria-label="切换昼夜" title="切换昼夜">
+          <svg viewBox="0 0 20 20">
+            <path
+              class="sun"
+              d="M9 0h2v4H9zM9 16h2v4H9zM0 9h4v2H0zM16 9h4v2h-4zM3 3h3v3H3zM14 3h3v3h-3zM3 14h3v3H3zM14 14h3v3h-3zM7 6h6v2h2v4h-2v2H7v-2H5V8h2z"
+            />
+            <path
+              class="moon"
+              d="M9 1H6v2H4v2H2v9h2v2h3v2h8v-2h2v-2h2v-3h-3v2h-5v-2H8V8H6V4h3z"
+            />
+          </svg></button
+        ><button id="pause" aria-label="暂停或继续" title="暂停或继续">
+          <svg viewBox="0 0 20 20">
+            <path class="stop" d="M4 3h4v14H4zM12 3h4v14h-4z" />
+            <path class="play" d="M5 2v16l13-8z" />
+          </svg></button
+        ><button id="full" aria-label="全屏" title="全屏">
+          <svg viewBox="0 0 20 20">
+            <path
+              d="M1 1h7v3H4v4H1zM12 1h7v7h-3V4h-4zM1 12h3v4h4v3H1zM16 12h3v7h-7v-3h4z"
+            />
+          </svg>
+        </button>
+      </aside>
+      <nav></nav>
+    </main>
+    <script src="aquarium.js"></script>
+  </body>
+</html>
