@@ -89,7 +89,11 @@ function move(p: Visitor, dest: Point, through = false) {
 }
 export class Business {
   readonly rep: Reputation;
-  readonly floor;
+  floor;
+  rebuild() {
+    this.floor = layout(this.save, this.sample);
+    this.rep.refresh();
+  }
   private remainder = 0;
   constructor(
     readonly save: Collection,
