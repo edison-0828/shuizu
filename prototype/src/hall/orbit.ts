@@ -1,6 +1,15 @@
 import * as T from "three";
-const home = { yaw: 0.22, pitch: 0.5, zoom: 1, x: 0, z: 0 };
-export function orbit(canvas: HTMLCanvasElement, tap: (p: T.Vector2) => void) {
+const initial = { yaw: 0.22, pitch: 0.5, zoom: 1, x: 0, z: 0 };
+export function orbit(
+  canvas: HTMLCanvasElement,
+  tap: (p: T.Vector2) => void,
+  extra: number,
+) {
+  const home = {
+    ...initial,
+    z: extra / 2,
+    zoom: Math.max(0.39, 13.1 / (13.85 + extra * 0.57)),
+  };
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 130);
   const goal = { ...home },
     view = { ...home },
@@ -13,12 +22,15 @@ export function orbit(canvas: HTMLCanvasElement, tap: (p: T.Vector2) => void) {
     });
   }
   function zoom(k: number) {
-    goal.zoom = clamp(goal.zoom * k, 0.63, 3.4);
+    goal.zoom = clamp(goal.zoom * k, Math.min(0.6, home.zoom), 4.5);
   }
-  let height = 13;
+  let height = 13,
+    aim = 1.93,
+    desired = 1.93;
   function update(dt: number) {
     for (const k of Object.keys(goal) as (keyof typeof goal)[])
       view[k] += (goal[k] - view[k]) * (1 - Math.exp(-dt * 14));
+    aim += (desired - aim) * (1 - Math.exp(-dt * 12));
     const aspect = canvas.width / canvas.height;
     height = Math.max(13.1, 22 / aspect) / view.zoom;
     camera.top = height / 2;
@@ -30,10 +42,10 @@ export function orbit(canvas: HTMLCanvasElement, tap: (p: T.Vector2) => void) {
       r = 50 * Math.cos(pitch);
     camera.position.set(
       x + r * Math.sin(yaw),
-      1.93 + 50 * Math.sin(pitch),
+      aim + 50 * Math.sin(pitch),
       z + r * Math.cos(yaw),
     );
-    camera.lookAt(x, 1.93, z);
+    camera.lookAt(x, aim, z);
     camera.updateMatrixWorld();
   }
   const points = new Map<number, T.Vector2>();
@@ -74,7 +86,7 @@ export function orbit(canvas: HTMLCanvasElement, tap: (p: T.Vector2) => void) {
         s = Math.sin(view.yaw),
         v = dy / Math.sin(view.pitch);
       goal.x = clamp(goal.x - k * (dx * c + v * s), -10, 10);
-      goal.z = clamp(goal.z - k * (v * c - dx * s), -7, 7);
+      goal.z = clamp(goal.z - k * (v * c - dx * s), -7, 7 + extra);
     }
     points.set(e.pointerId, p);
   };
@@ -99,5 +111,15 @@ export function orbit(canvas: HTMLCanvasElement, tap: (p: T.Vector2) => void) {
     e.preventDefault();
     zoom(Math.exp(-e.deltaY * 0.0014));
   };
-  return { view, goal, reset, zoom, update, camera };
+  return {
+    view,
+    goal,
+    reset,
+    zoom,
+    update,
+    camera,
+    aimAt(y: number) {
+      desired = y;
+    },
+  };
 }

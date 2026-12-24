@@ -1,3 +1,4 @@
+import type { Business } from "../simulation/business";
 import * as T from "three";
 import { Blocks, navy, cream, shadow, solid } from "./solids";
 import { sin, cos, PI, mix } from "../geometry";
@@ -5,7 +6,7 @@ const coats = [
   0xf05545, 0x53d9ca, 0xffae35, 0xf788ad, 0x6d91ff, 0xfff3d9, 0x9354b5,
 ];
 const hair = [0x39233a, 0x643a31, 0xf8af52, 0x202138, 0xaa5031];
-function person(i: number) {
+export function person(i: number) {
   const g = new Blocks(),
     c = coats[i % 7],
     skin = [0xffc397, 0xffdaae, 0xbe7452, 0xffb581][i % 4],
@@ -70,9 +71,9 @@ function person(i: number) {
   box(0, 0.67, 0.232, 0.29, 0.156, 0.125, ink, 8);
   box(0, 0.67, 0.31, 0.122, 0.114, 0.059, 0x92e5eb, 8);
   const mat = solid.clone();
-  mat.uniforms = { ...solid.uniforms, motion: { value: new T.Vector3() } };
+  mat.uniforms = { ...solid.uniforms, motion: { value: new T.Vector4() } };
   mat.vertexShader =
-    "uniform vec3 motion;\n" +
+    "uniform vec4 motion;\n" +
     solid.vertexShader.replace(
       "vec3 N=",
       `
@@ -80,13 +81,17 @@ function person(i: number) {
  if(detail.x>=4.&&detail.x<8.){
  bool arm=detail.x>=6.;
  float s=mod(detail.x,2.)>.5?-1.:1.;
- float a=arm?mix(s*swing*.71,-1.91,raise):-s*swing;
+ float a=arm?mix(s*swing*.71,-1.91,max(0.,raise)):-s*swing;
  float pivot=arm?.93:.51;
  p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-vec2(pivot,0.))+vec2(pivot,0.);
- if(arm)p.x*=1.-raise*.38;
- else p.y+=.08*abs(swing);
+ if(arm){p.x*=1.-max(0.,raise)*.38;if(s>0.&&raise<0.)p.z-=raise*.39;}
+ else {
+ p.y+=.08*abs(swing);
+ p.z+=motion.w*min(.31,(.52-position.y)*1.33);
+ p.y+=motion.w*.15*(1.-smoothstep(.08,.46,position.y));
  }
- if(detail.x==8.)p.yz+=raise*vec2(.446,.177);
+ }
+ if(detail.x==8.)p.yz+=max(0.,raise)*vec2(.446,.177);
  if(p.y>.99&&detail.x<4.)p.y+=motion.z*p.z;
  vec3 N=`,
     );
@@ -94,122 +99,71 @@ function person(i: number) {
   figure.scale.setScalar(i % 5 === 2 ? 0.69 : 0.9 + 0.048 * (i % 4));
   return figure;
 }
-// Each span eases the first and last metre, with a smooth change of facing at the exhibit.
-const paths = [
-  [
-    [-3, -1.35, PI],
-    [3.14, -1.29, PI],
-    [3.32, 2.4, PI / 2],
-    [2.5, 5.95, PI],
-    [-3.04, 4.2, -PI / 2],
-    [-3.04, 1, -PI / 2],
-  ],
-  [
-    [-1.9, 3.91, -PI / 2],
-    [1.89, 4.33, PI / 2],
-    [2.25, 0.43, PI],
-    [0.55, -0.21, PI],
-    [-2.07, 0.12, -PI / 2],
-  ],
-  [
-    [-8.4, -0.55, 0],
-    [-5.8, -0.54, 0],
-    [-3.96, -0.75, PI],
-    [-4.07, 4.34, -PI / 2],
-    [-7.67, 4.55, PI],
-    [-10.17, 3.83, PI],
-    [-10.18, -0.48, PI / 2],
-  ],
-  [
-    [8.4, -0.52, 0],
-    [5.87, -0.65, 0],
-    [4.2, -1.39, PI],
-    [4.21, 3.98, PI / 2],
-    [6.44, 4.64, PI],
-    [9.28, 3.83, PI],
-    [9.24, -0.52, -PI / 2],
-  ],
-];
-function ease(x: number) {
-  x = Math.max(0, Math.min(1, x));
-  return x * x * (3 - 2 * x);
+
+const smooth = (v: number) => {
+  const n = Math.max(0, Math.min(1, v));
+  return n * n * (3 - 2 * n);
+};
+function actor(i: number, world: T.Group) {
+  const body = person(i),
+    foot = shadow(0, 0, 1.35, 0.99);
+  const flash = new T.Mesh(
+    new T.OctahedronGeometry(0.16),
+    new T.MeshBasicMaterial({ color: 0xfffce8 }),
+  );
+  body.add(flash);
+  flash.position.set(0, 1.16, 0.51);
+  world.add(body, foot);
+  return { body, foot, flash };
 }
-const turn = (a: number, b: number, f: number) =>
-  a + Math.atan2(sin(b - a), cos(b - a)) * f;
-export function guests(world: T.Group) {
-  const people = Array.from({ length: 19 }, (_, i) => {
-    const path = paths[i % 4],
-      model = person(i),
-      foot = shadow(0, 0, 1.55, 1.04);
-    world.add(model, foot);
-    const sections = path.map(([x, z, face], j) => {
-      const [u, v, next] = path[(j + 1) % path.length],
-        len = Math.hypot(u - x, v - z),
-        walk = len / (1.02 + (i % 4) * 0.074) + 0.55;
-      return {
-        x,
-        z,
-        u,
-        v,
-        face,
-        next,
-        len,
-        walk,
-        span: walk + 1.85 + ((i + j) % 2),
-      };
-    });
-    const duration = sections.reduce((t, s) => t + s.span, 0);
-    return (t: number) => {
-      let local =
-        (t + duration * (Math.floor(i / 4) / 5 + 0.037 * (i % 4))) % duration;
-      for (const s of sections) {
-        if (local > s.span) {
-          local -= s.span;
-          continue;
-        }
-        const { x, z, u, v, face, next, len, walk } = s;
-        const a = Math.min(local, walk),
-          ramp = 0.55;
-        const d =
-          (a < ramp
-            ? (0.5 * a * a) / ramp
-            : a > walk - ramp
-              ? walk - ramp - (0.5 * (walk - a) ** 2) / ramp
-              : a - 0.5 * ramp) /
-          (walk - ramp);
-        const speed = Math.min(1, a / ramp, (walk - a) / ramp),
-          heading = Math.atan2(u - x, v - z);
-        const stride = d * len * 8.46,
-          photo =
-            i % 3 === 1
-              ? 0
-              : ease((local - walk - 0.15) * 2.6) *
-                ease((s.span - local) * 2.6);
-        model.position.set(
-          mix(x, u, d),
-          0.014 + 0.043 * speed * sin(stride) ** 2 + 0.008 * sin(t * 3 + i),
-          mix(z, v, d),
-        );
-        foot.position.set(model.position.x, 0.014, model.position.z);
-        model.rotation.y = turn(
-          turn(face, heading, ease(local * 1.68)),
-          next,
-          ease((local - walk + 0.51) * 1.7),
-        );
-        model.rotation.z = 0.036 * speed * cos(stride);
-        model.material.uniforms.motion.value.set(
-          0.61 * speed * sin(stride),
-          photo,
-          0.22 * (1 - speed) + 0.045 * sin(t * 2 + i),
-        );
-        break;
-      }
-    };
-  });
+export function guests(world: T.Group, sim: Business) {
+  const pool = new Map<number, ReturnType<typeof actor>>();
   return {
-    count: people.length,
-    update(t: number) {
-      people.forEach((step) => step(t));
+    update(time: number) {
+      const live = new Set(sim.state.people.map((v) => v.id));
+      for (const [id, { body, foot, flash }] of pool)
+        if (!live.has(id)) {
+          world.remove(body, foot);
+          body.geometry.dispose();
+          body.material.dispose();
+          flash.geometry.dispose();
+          flash.material.dispose();
+          pool.delete(id);
+        }
+      for (const v of sim.state.people) {
+        if (!pool.has(v.id)) pool.set(v.id, actor(v.id, world));
+        const { body, foot, flash } = pool.get(v.id)!;
+        const t = v.age,
+          rest =
+            v.phase === "rest"
+              ? smooth((t - 0.17) * 1.7) * smooth((4.2 - t) * 1.7)
+              : 0;
+        const photo =
+          v.phase === "photo" ? smooth(t * 2.6) * smooth((1.5 - t) * 2.4) : 0;
+        const reach = v.phase === "pay" ? Math.sin(Math.min(PI, t * 3.35)) : 0;
+        const seat = v.target?.seat;
+        const phase = (v.distance * 8.6) / body.scale.x;
+        const x = mix(v.x + v.sideX, seat?.x ?? v.x, rest),
+          z = mix(v.z + v.sideZ, seat?.z ?? v.z, rest);
+        const lift =
+          0.043 * v.pace * sin(phase) ** 2 + 0.009 * sin(time * 3 + v.id);
+        body.position.set(
+          x,
+          0.018 + lift + rest * (0.56 - 0.51 * body.scale.x),
+          z,
+        );
+        foot.position.set(x, 0.014, z);
+        body.rotation.y = v.angle;
+        body.rotation.z = 0.031 * v.pace * cos(phase);
+        body.material.uniforms.motion.value.set(
+          0.63 * v.pace * sin(phase),
+          photo - reach,
+          0.046 * sin(time * 2 + v.id) + 0.26 * (v.look ?? 0),
+          rest,
+        );
+        flash.visible = photo > 0.9 && Math.abs(t - 0.68) < 0.094;
+        flash.scale.setScalar(Math.max(0, 1 - Math.abs(t - 0.68) * 10));
+      }
     },
   };
 }

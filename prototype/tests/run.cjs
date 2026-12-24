@@ -60,3 +60,92 @@ assert.throws(() =>
   read({ exhibits: [{ residents: [1], scores: [2, 3] }, raw.exhibits[1]] }),
 );
 console.log("A1 OK");
+
+const { Business, opening, waiting } = load("src/simulation/business.ts");
+const { layout } = load("src/simulation/map.ts");
+const go = (hz) => {
+  const s = read().save,
+    sim = new Business(s, opening());
+  let phases = new Set();
+  for (let i = 0; i < hz * 120; i++) {
+    sim.advance(1 / hz, "2026-12-23");
+    const slots = new Set();
+    for (const p of sim.state.people) {
+      phases.add(p.phase);
+      if (p.target) {
+        assert(!slots.has(p.target.cell));
+        slots.add(p.target.cell);
+      }
+      assert(!sim.floor.blocked.has(p.cell));
+    }
+  }
+  console.log(hz, sim.state.daily, phases);
+  assert.deepEqual(
+    phases,
+    new Set([
+      "pay",
+      "queue",
+      "enter",
+      "walk",
+      "watch",
+      "photo",
+      "rest",
+      "leave",
+      "out",
+    ]),
+  );
+  const d = sim.state.daily;
+  assert.equal(s.coins, raw.coins + d.revenue);
+  assert.equal(d.revenue, d.base + d.premium + d.decor);
+  assert(d.departed > 0 && d.rests > 0 && d.photos > 0);
+  return sim.state.daily;
+};
+assert.deepEqual(go(30), go(60));
+const wall = Array.from({ length: 29 }, (_, col) => ({ col, row: 2, kind: 0 }));
+assert.throws(
+  () => layout({ ...a.save, rooms: { 0: { items: wall } } }, false),
+  /通道/,
+);
+
+const { Store, decode, preview } = load("src/bridge/storage.ts");
+const memory = new Map([["seabreeze-v1", JSON.stringify(raw)]]);
+let full = false;
+global.localStorage = {
+  getItem(k) {
+    return memory.get(k) ?? null;
+  },
+  setItem(k, v) {
+    assert.notEqual(k, "seabreeze-v1");
+    if (full) throw Error("Quota exceeded");
+    memory.set(k, v);
+  },
+};
+const db = new Store();
+assert(db.write());
+const imported = preview(memory.get("seabreeze-v1")).record;
+assert(db.write(imported));
+assert(db.backup().sample);
+const game = new Business(imported.save, imported.shift);
+game.advance(1, "today");
+assert(db.write());
+assert.equal(new Store().record.shift.daily.sold, 0);
+game.advance(1, "today");
+assert(db.write());
+const loaded = new Store();
+const resumed = new Business(loaded.record.save, loaded.record.shift);
+resumed.advance(0.3, "today");
+assert.deepEqual(resumed.state.daily, game.state.daily);
+assert.equal(resumed.save.coins, game.save.coins);
+assert(loaded.switchWing(1));
+assert.equal(new Store().record.save.wing, 1);
+assert(!db.write());
+assert(loaded.switchWing(0));
+const current = memory.get("seabreeze-3d-v1");
+full = true;
+assert(!loaded.write(imported));
+assert.equal(memory.get("seabreeze-3d-v1"), current);
+assert.equal(memory.get("seabreeze-v1"), JSON.stringify(raw));
+assert.throws(() => decode("{}"));
+console.log(
+  "Storage, save protection, stale tabs, switch wing, duplicate sale and quota recovery OK",
+);

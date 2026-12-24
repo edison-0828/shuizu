@@ -1,16 +1,13 @@
+import { modelOf, portraits, ornaments } from "./collection";
+import type { Business } from "../simulation/business";
 import * as T from "three";
-import { Blocks, navy, gold, mint, day, cream } from "./solids";
+import { mesh, Blocks, navy, gold, mint, day, cream } from "./solids";
 import { random, TAU, cos, sin, P } from "../geometry";
 import { shared, waterLib } from "../light";
 import { forms } from "../species";
 import { skin } from "../material";
 
-const displays = [
-  { x: 0, z: -5, w: 15, d: 4.8, h: 5.35, focus: 1 },
-  { x: -7, z: 2, w: 4.6, d: 3.3, h: 3.1, focus: 2 },
-  { x: 7, z: 2, w: 3.8, d: 3.8, h: 3.88, focus: 5 },
-];
-type Display = (typeof displays)[number];
+type Display = Business["floor"]["tanks"][number];
 function pane(b: Display, front: boolean) {
   const round = b.focus === 5;
   const m = new T.Mesh(
@@ -172,12 +169,25 @@ function garden(g: Blocks, b: Display) {
     }
   }
 }
-export function exhibits(world: T.Group, g: Blocks) {
+export function exhibits(root: T.Group, sim: Business) {
   const panes: T.Mesh[] = [],
     updates: ((time: number) => void)[] = [];
+  const models = new Map<number, T.Object3D[]>();
+  const pixel = portraits(updates),
+    groups = new Map<number, T.Group>();
+  const displays = [
+    { x: 0, z: -5, w: 15, d: 4.8, h: 5.35, focus: 1, index: -1 },
+    ...sim.floor.tanks,
+  ];
   for (const b of displays) {
+    const world = new T.Group(),
+      g = new Blocks();
+    groups.set(b.index, world);
+    root.add(world);
     frame(g, b);
-    garden(g, b);
+    if (b.index < 0 || sim.sample) garden(g, b);
+    else ornaments(g, b, sim.save.exhibits[b.index].decor);
+    world.add(mesh(g));
     const coords: number[] = [];
     const rng = random(39);
     for (let j = 0; j < 12 * b.w; j++)
@@ -209,6 +219,7 @@ export function exhibits(world: T.Group, g: Blocks) {
     air.layers.set(1);
     world.add(air);
     const glass = pane(b, true);
+    glass.userData.index = b.index;
     panes.push(glass);
     world.add(glass, pane(b, false));
     function animal(
@@ -228,11 +239,12 @@ export function exhibits(world: T.Group, g: Blocks) {
       fish.scale.setScalar(size);
       if (size < 0.62) fish.layers.set(1);
       world.add(fish);
+      models.get(b.index)?.push(fish);
       updates.push((t) => {
         const a = phase + t * rate;
         fish.position.set(
           b.x + sin(a) * span,
-          y + 0.19 * sin(a * 2 + t * 0.37 + phase),
+          y + (b.index < 0 ? 0.19 : 0.071) * sin(a * 2 + t * 0.37 + phase),
           b.z + cos(a) * depth,
         );
         fish.rotation.y =
@@ -256,31 +268,45 @@ export function exhibits(world: T.Group, g: Blocks) {
           0.94,
           0.28,
         );
-    } else if (b.focus === 5) {
-      for (let i = 0; i < 7; i++)
+    } else {
+      models.set(b.index, []);
+      const list = sim.save.exhibits[b.index].residents;
+      list.forEach((kind, i) => {
+        const model = modelOf(kind),
+          jelly = model === 5;
+        if (!model) {
+          models.get(b.index)!.push(pixel(world, b, kind, i, list.length));
+          return;
+        }
+        const scale = sim.sample
+          ? jelly
+            ? 0.54
+            : i
+              ? 0.41
+              : 0.63
+          : jelly
+            ? 0.39
+            : 0.305;
         animal(
-          5,
-          i === 0 ? 0.83 : 0.43 + (i % 3) * 0.085,
-          i === 0 ? 3.51 : 2.04 + (i % 3) * 0.54,
+          model,
+          scale,
+          0.89 + b.h * (0.28 + (0.48 * (i + 0.5)) / list.length),
           i * 2.41,
-          i === 0 ? 0.26 : 1.04,
-          1,
-          0.23,
+          b.w * (jelly ? 0.234 : 0.265),
+          b.d * 0.192,
+          jelly ? 0.24 : 0.54,
         );
-    } else
-      for (let i = 0; i < 5; i++)
-        animal(
-          i % 2 ? 3 : 2,
-          i ? 0.41 : 0.66,
-          1.98 + (i % 3) * 0.48,
-          i * 2.15,
-          1.18,
-          0.58,
-          0.48,
-        );
+      });
+    }
   }
   return {
     panes,
+    groups,
+    solo(index: number, slot: number) {
+      models
+        .get(index)
+        ?.forEach((model, i) => (model.visible = slot === -1 || slot === i));
+    },
     update(t: number) {
       updates.forEach((fn) => fn(t));
     },

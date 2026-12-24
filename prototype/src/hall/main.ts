@@ -1,3 +1,6 @@
+import { Store } from "../bridge/storage";
+import { Business } from "../simulation/business";
+import { dashboard } from "../ui/dashboard";
 import * as T from "three";
 import { Blocks, day } from "./solids";
 import { interior } from "./interior";
@@ -24,33 +27,88 @@ const scene = new T.Scene(),
   world = new T.Group(),
   g = new Blocks();
 scene.add(world);
-const tanks = exhibits(world, g),
-  visitors = guests(world),
-  draw = marble(scene, world, renderer);
-const rear = interior(world, g);
+const store = new Store(),
+  record = store.record;
+const sim = new Business(record.save, record.shift, record.sample);
+const gallery = new T.Group();
+world.add(gallery);
+const tanks = exhibits(world, sim),
+  visitors = guests(gallery, sim),
+  draw = marble(
+    scene,
+    world,
+    renderer,
+    sim.floor.extra,
+    sim.save.rooms?.[sim.save.wing!],
+  );
+const rear = interior(gallery, g, sim.floor, sim.sample);
 const $ = (id: string) => document.getElementById(id)!;
 let night = false,
   paused = false,
-  time = 0;
-const rig = orbit(canvas, (p) => {
-  const ray = new T.Raycaster();
-  ray.setFromCamera(p, rig.camera);
-  const hit = ray.intersectObjects(tanks.panes, false)[0];
-  if (!hit) {
-    root.classList.toggle("hide");
-    return;
-  }
-  const state = [time, +night, +paused, ...Object.values(rig.view)].join(",");
-  location.href =
-    "bay.html?focus=" +
-    hit.object.userData.focus +
-    "&night=" +
-    Number(night) +
-    "#" +
-    state;
-});
+  time = record.shift.time;
+const rig = orbit(
+  canvas,
+  (p) => {
+    if (hud.open) {
+      hud.close();
+      return;
+    }
+    const ray = new T.Raycaster();
+    ray.setFromCamera(p, rig.camera);
+    const hit = ray.intersectObjects(tanks.panes, false)[0];
+    if (!hit) {
+      root.classList.toggle("hide");
+      return;
+    }
+    hud.tank(hit.object.userData.index);
+  },
+  sim.floor.extra,
+);
+let savedView: typeof rig.goal | undefined;
+const hud = dashboard(
+  store,
+  sim,
+  (i) => {
+    root.classList.toggle("detail", i !== null);
+    gallery.visible = i === null;
+    for (const [index, group] of tanks.groups)
+      group.visible = i === null || index === i;
+    if (i === null) {
+      rig.aimAt(1.93);
+      if (savedView) Object.assign(rig.goal, savedView);
+      savedView = undefined;
+      return;
+    }
+    savedView ??= { ...rig.goal };
+    const b = sim.floor.tanks.find((t) => t.index === i)!;
+    rig.aimAt((b.h + 0.92) / 2);
+    Object.assign(rig.goal, {
+      x: b.x + b.w * 0.53,
+      z: b.z,
+      yaw: 0.065,
+      pitch: 0.23,
+      zoom: Math.min(4.2, 10.9 / (b.h + 1.13)),
+    });
+  },
+  (focus) => {
+    if (!store.write()) return;
+    const state = [
+      time,
+      +night,
+      +paused,
+      ...Object.values(savedView ?? rig.view),
+      hud.selected ?? -1,
+    ].join(",");
+    location.href =
+      "bay.html?focus=" + focus + "&night=" + Number(night) + "#" + state;
+  },
+  tanks.solo,
+);
 const state = location.hash.slice(1).split(",").map(Number);
-if (state.length === 8 && state.every(Number.isFinite)) {
+if (
+  (state.length === 8 || state.length === 9) &&
+  state.every(Number.isFinite)
+) {
   const [t, n, p, yaw, pitch, zoom, x, z] = state;
   time = t;
   night = !!n;
@@ -58,6 +116,8 @@ if (state.length === 8 && state.every(Number.isFinite)) {
   Object.assign(rig.goal, { yaw, pitch, zoom, x, z });
   Object.assign(rig.view, rig.goal);
   day.value = night ? 0 : 1;
+  if (state[8] >= 0 && sim.sample && state[8] < 2 && Number.isInteger(state[8]))
+    hud.tank(state[8]);
   history.replaceState(null, "", location.pathname + location.search);
 }
 function ui() {
@@ -79,10 +139,12 @@ $("full").onclick = () => {
     root.requestFullscreen().catch(() => root.classList.toggle("hide"));
   else root.classList.toggle("hide");
 };
-document.querySelector("header small")!.textContent =
-  visitors.count + " 人在馆";
+
 const actions: Record<string, () => void> = {
-  全景: rig.reset,
+  全景: () => {
+    hud.close();
+    rig.reset();
+  },
   "↶": () => (rig.goal.yaw -= Math.PI / 4),
   "－": () => rig.zoom(0.8),
   "＋": () => rig.zoom(1.25),
@@ -121,6 +183,7 @@ window.onkeydown = (e) => {
     $("pause").click();
   }
   if (e.key === "Escape") {
+    hud.close();
     rig.reset();
     root.classList.remove("hide");
   }
@@ -144,8 +207,35 @@ fit();
 const dark = new T.Color(0x04122a),
   bright = new T.Color(0x185678);
 scene.background = new T.Color();
+let checkpoint = 0;
+function dayKey() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-");
+}
+sim.advance(0, dayKey());
+function persist() {
+  if (store.record === record && !store.error) store.write();
+}
+window.addEventListener("pagehide", persist);
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+document.addEventListener("visibilitychange", () => {
+  last = performance.now();
+  if (document.hidden) persist();
+});
 function step(dt: number) {
-  if (!paused) time += dt;
+  if (!paused && !hud.frozen && !store.error) {
+    const sale = sim.state.lastSale;
+    sim.advance(dt, dayKey());
+    time = sim.state.time;
+    checkpoint += dt;
+    if (checkpoint > 6 || sale !== sim.state.lastSale) {
+      persist();
+      checkpoint = 0;
+    }
+  }
+  hud.update();
   shared.clock.value = time;
   day.value += ((night ? 0 : 1) - day.value) * (1 - Math.exp(-dt * 1.7));
   (scene.background as T.Color).lerpColors(dark, bright, day.value);
@@ -160,12 +250,18 @@ Object.assign(window, {
   advanceTime: (ms: number) => step(ms / 1000),
   render_game_to_text: () =>
     JSON.stringify({
-      scene: "海风大厅",
+      scene: $("name").textContent,
       time,
       night,
       paused,
       day: day.value,
-      visitors: visitors.count,
+      visitors: sim.count,
+      people: sim.state.people.map((p) => [p.id, p.phase, p.x, p.z]),
+      selected: hud.selected,
+      sample: sim.sample,
+      coins: sim.save.coins,
+      daily: sim.state.daily,
+      storage: store.error,
       view: rig.view,
       axes: "x right y up z toward entrance",
       calls: renderer.info.render.calls,

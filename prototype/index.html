@@ -197,6 +197,157 @@
           display: none;
         }
       }
+
+      .tools,
+      #panel,
+      #gain {
+        position: absolute;
+        z-index: 4;
+      }
+      .tools {
+        left: 2.6%;
+        bottom: max(4%, env(safe-area-inset-bottom));
+      }
+      .tools button,
+      #panel {
+        background: #082341ef;
+        border: 2px solid #7cd7cf;
+        border-radius: 0.7em;
+        box-shadow: 0 3px #02193699;
+      }
+      .tools button {
+        padding: 0.62em 0.84em;
+        margin-right: 0.36em;
+      }
+      .tools button:hover {
+        background: #16556a;
+      }
+      #library {
+        color: #ffda8b;
+      }
+      #panel {
+        top: 4%;
+        right: max(2%, env(safe-area-inset-right));
+        width: min(38%, 23em);
+        max-height: 92%;
+        overflow: hidden;
+        z-index: 6;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #114661;
+        padding-left: 1em;
+        color: #ffdf96;
+      }
+      #close {
+        font-size: 1.35em;
+        padding: 0.2em 0.7em;
+      }
+      #content {
+        padding: 0.7em 0.9em 1em;
+        max-height: calc(92vmin - 3.2em);
+        overflow: auto;
+        touch-action: pan-y;
+        line-height: 1.58;
+        font-size: 0.91em;
+        overflow-wrap: anywhere;
+      }
+      #content div {
+        margin: 0.47em 0;
+      }
+      #content button {
+        background: #1a506a;
+        padding: 0.59em 0.82em;
+        margin: 0.2em 0.38em 0.2em 0;
+      }
+      #content button.gold {
+        background: #ffcc71;
+        color: #11334a;
+        box-shadow: inset 0 -3px #cf8840;
+      }
+      #content a,
+      .highlight {
+        color: #8df1dc;
+      }
+      .resident {
+        background: #113955;
+        border-left: 4px solid;
+        padding: 0.48em 0.73em;
+        border-radius: 0.29em;
+      }
+      .sum,
+      #gain {
+        color: #ffdc74;
+        font-size: 1.16em;
+      }
+      #gain {
+        top: 16%;
+        left: 4%;
+        pointer-events: none;
+        text-shadow:
+          0 2px 3px #00122f,
+          0 0 5px #000;
+      }
+      .warning,
+      #warning {
+        color: #ffa58f;
+      }
+      .hide .tools,
+      .hide #gain {
+        display: none;
+      }
+      body,
+      main {
+        touch-action: auto;
+      }
+      canvas {
+        touch-action: none;
+      }
+      @media (max-width: 650px), (orientation: portrait) {
+        .tools button {
+          padding: 0.52em;
+        }
+        .tools {
+          left: 1%;
+        }
+        header {
+          padding: 0.51em;
+          letter-spacing: 0;
+        }
+        nav button {
+          padding: 0.4em 0.52em;
+        }
+      }
+
+      .detail nav,
+      .detail .tools,
+      .detail aside,
+      .detail footer,
+      .detail #gain {
+        display: none;
+      }
+      #content .resident {
+        display: block;
+        text-align: left;
+        width: 100%;
+        margin: 0.38em 0;
+        border-left: 4px solid;
+        white-space: normal;
+      }
+      #content .resident[aria-pressed="true"] {
+        background: #267281;
+        box-shadow: inset 0 0 0 1px #9ffbe7;
+      }
+      #content {
+        overscroll-behavior: contain;
+      }
+      @media (orientation: portrait) {
+        #content {
+          touch-action: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -207,7 +358,7 @@
           <path
             d="M0 16h3v-3h4v-3h6V8h-3V6H7V4h8v2h4v3h3v4h-4v2h-4v2H8v-2H5v3H0zm1 4h9v-2h6v-2h6v-2h4v4h-7v2h-6v2H1z"
           /></svg
-        >海风大厅 <small></small>
+        ><span id="name"></span><small id="stats"></small>
       </header>
       <aside>
         <button id="sun" aria-label="切换昼夜" title="切换昼夜">
@@ -234,6 +385,19 @@
           </svg>
         </button>
       </aside>
+      <div class="tools">
+        <button id="library">馆藏</button><button id="report">营业日报</button
+        ><button id="warning" hidden>保存异常</button>
+      </div>
+      <div id="gain"></div>
+      <section id="panel" hidden>
+        <div class="top">
+          <span id="title"></span
+          ><button id="close" aria-label="关闭">×</button>
+        </div>
+        <div id="content"></div>
+      </section>
+      <input type="file" hidden id="file" accept=".json,application/json" />
       <nav></nav>
       <footer>拖动旋转 · 双指缩放 · 点缸观赏</footer>
     </main>
