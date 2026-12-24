@@ -2,7 +2,7 @@
 
 > 从一家海边小馆开始，打造属于你的水族世界。
 
-**开发基线**为 [1f28d46](https://github.com/edison-0828/shuizu/commit/1f28d46)。本文描述目标版本，尚未实施的需求用未勾选项表示。当前可玩内容见 [README](../README.md)。本分支已完成 [3D 路线](3D-ROADMAP.md) 的 0.3，接下来从 [阶段 01 开发单](01-TANKS.md) 的 T01 开始。
+**开发基线**为 [1f28d46](https://github.com/edison-0828/shuizu/commit/1f28d46)。本文描述目标版本，尚未实施的需求用未勾选项表示。当前可玩内容见 [README](../README.md)。本分支已完成 [3D 路线](3D-ROADMAP.md) 的 [0.4 展缸成长](01-TANKS.md) 桌面回归，下一项为 0.5 自由建造。
 
 ## 产品定位
 

@@ -154,3 +154,5 @@ assert.deepEqual(b.save.fleet.stock, []);
 assert.equal(b.save.fleet.revision, 0);
 assert.equal(b.save.coins, 70);
 assert.throws(() => read({ fleet: { version: 2 } }));
+
+require("./growth.cjs")(load);

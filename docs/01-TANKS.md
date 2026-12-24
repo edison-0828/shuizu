@@ -1,10 +1,27 @@
 # 阶段 01 · 展缸升级、替换与复用
 
-[返回改版路线图](ROADMAP.md) · **状态：待开发** · 基线 [1f28d46](https://github.com/edison-0828/shuizu/commit/1f28d46)
+[返回改版路线图](ROADMAP.md) · **3D 0.4 已完成桌面回归，TapTap 真机待测** · 基线 [1f28d46](https://github.com/edison-0828/shuizu/commit/1f28d46)
 
 **玩家目标** 在原有地块上把小缸升级为精致展缸，或换成更适合鱼群、水母和大型生物的结构。每次操作前都能看清效果和代价。保留玩家精心设计的展厅、居民和缸内造景。
 
-**首个可合并任务** 先做 T01，保持现有界面和经济表现不变。之后按 T02 → T06 每项独立提交，逐项勾选并记录测试结果。阶段 01 不开发世界地图、商店、节庆或完整装修编辑器。
+## 3D 版实施记录
+
+0.4 以本节为准。下文保留最初的跨版本开发单，2D 经营版保持原样。公共鲸鲨景观不参与换缸。
+
+| 规格 | 实际占地 | 1 至 5 级基础容量 | 购置费 | 逐级升级费 |
+|---|---|---|---:|---|
+| 标准玻璃缸 | 3×2 | 3 / 5 / 8 / 12 / 16 | 90 | 60 / 320 / 840 / 1820 |
+| 长条生态缸 | 7×3 | 6 / 10 / 15 / 22 / 30 | 430 | 99 / 528 / 1386 / 3003 |
+| 圆柱水母缸 | 5×5 | 5 / 8 / 11 / 15 / 20 | 360 | 84 / 448 / 1176 / 2548 |
+| 巨型全景缸 | 11×4 | 12 / 19 / 30 / 44 / 60 | 1680 | 174 / 928 / 2436 / 5278 |
+
+- 取基础容量与「当前缸等级 + 2 + 已扩建次数」中的较大值，保证保留扩建权益时仍能逐级增容。旧展位按标准规格迁移。新示例馆提供 520 金，已有档不补发。
+- [规格与定价](../prototype/src/tanks/catalog.ts)、[占地校验](../prototype/src/tanks/geometry.ts)、[事务与调配](../prototype/src/tanks/transactions.ts)、[外观](../prototype/src/tanks/art.ts)、[镜头与预览](../prototype/src/tanks/studio.ts)、[升级特效](../prototype/src/tanks/surge.ts)、[横屏操作](../prototype/src/ui/workshop.ts) 分层维护。
+- 3D 独立存档内的 fleet.active 对应展位顺序，fleet.stock 存放空缸。确认前重新验证修订号、资产、余额、个体和通道。先写候选存档，再更新运行态。取消、预览与复用均不扣费。只有升级累计 12 XP，票价按实际展出重新计算。
+- [逻辑回归](../prototype/tests/growth.cjs) 覆盖四种规格、五级增容、满级拒绝、余额不足、保存异常、重复确认、同色同分个体调配、换回旧缸、重载、游客改道和旧进度保留。运行根目录及 prototype 各自的 npm test。
+- 模拟 180 秒在线营业，基础馆售票 66 张、收入 198 金，精装馆 91 张、910 金，密集馆 94 张、2914 金。按该速度从零攒够标准缸最后一次升级费用约需 1655、360、112 秒。仅用于比较固定测试样本。
+- Chromium 桌面运行 [展缸交互测试](../prototype/tests/tanks.cjs) 和 [0.3 回归](../prototype/tests/hall.cjs)，覆盖 1280×720、844×390 横屏模拟与大厅竖持。新建独立测试上下文，连续升级用例临时设为 30000 金。原版存档逐字校验通过。
+- T06 尚需 TapTap 真机帧率及触控验收。原版的投喂与钓获入缸归 0.6，馆级、扩建预告及离线结算归 0.7。现有立体模型以外的物种和花色沿用动态像素表现。
 
 ## 一、玩家流程
 
@@ -51,11 +68,11 @@
 
 | 任务 | 现有入口 | 要改什么 | 独立验收 |
 |---|---|---|---|
-| [ ] T01 数据与基线 | [hall.ts](../src/hall.ts)、[exhibits.ts](../src/exhibits.ts)、[game.ts](../src/game.ts)、[expansion.ts](../src/expansion.ts) | 提取标准缸规格、稳定缸 ID、仓库及版本迁移。保存旧档夹具，保留原有索引映射 | 同档加载两次结果一致；0 次交易；原画面、居民 UID、评分、容量、门票不变 |
-| [ ] T02 多规格几何 | [hall.ts](../src/hall.ts)、[interior.ts](../src/interior.ts)、[museum.ts](../src/museum.ts) | 统一占地、避让、命中、锚点、观赏点、拖动预览、地图边缘与路径验证 | 旧缸不漂移；替换排除原缸自身；家具和观赏通道冲突可解释；游客不会进入玻璃内部 |
-| [ ] T03 五级升级 | [economy.ts](../src/economy.ts)、[garden.ts](../src/garden.ts)、[hallArt.ts](../src/hallArt.ts)、[ranks.ts](../src/ranks.ts) | 配置五级容量、价格和像素外观；替换硬编码三级封顶与固定容量提示 | 从一级逐级操作，位置不变，扣款一次，升级前后容量一致可核对；满级、余额不足不可执行 |
-| [ ] T04 替换与仓库 | [exhibits.ts](../src/exhibits.ts)、[individuals.ts](../src/life/individuals.ts)、[appeal.ts](../src/appeal.ts)、[main.ts](../src/main.ts) | 分离预览与提交，精确选择暂养个体，重映射造景，入库、复用与事务回滚 | A → B → A 后资产守恒；取消无损；同分同色个体不串号；双击、刷新不重复结算 |
-| [ ] T05 横屏与美术 | [museum.ts](../src/museum.ts)、[garden.ts](../src/garden.ts)、[deck.ts](../src/deck.ts)、[viewport.ts](../src/viewport.ts) | 四类外观、缩略和全屏水景、动效、横屏触控、升级前后对照、仓库菜单 | 各规格实际水景与居民一致；手势不误投喂；面板不遮挡确认区；主缸观赏正常 |
+| [x] T01 数据与基线 | [hall.ts](../src/hall.ts)、[exhibits.ts](../src/exhibits.ts)、[game.ts](../src/game.ts)、[expansion.ts](../src/expansion.ts) | 提取标准缸规格、稳定缸 ID、仓库及版本迁移。保存旧档夹具，保留原有索引映射 | 同档加载两次结果一致；0 次交易；原画面、居民 UID、评分、容量、门票不变 |
+| [x] T02 多规格几何 | [hall.ts](../src/hall.ts)、[interior.ts](../src/interior.ts)、[museum.ts](../src/museum.ts) | 统一占地、避让、命中、锚点、观赏点、拖动预览、地图边缘与路径验证 | 旧缸不漂移；替换排除原缸自身；家具和观赏通道冲突可解释；游客不会进入玻璃内部 |
+| [x] T03 五级升级 | [economy.ts](../src/economy.ts)、[garden.ts](../src/garden.ts)、[hallArt.ts](../src/hallArt.ts)、[ranks.ts](../src/ranks.ts) | 配置五级容量、价格和像素外观；替换硬编码三级封顶与固定容量提示 | 从一级逐级操作，位置不变，扣款一次，升级前后容量一致可核对；满级、余额不足不可执行 |
+| [x] T04 替换与仓库 | [exhibits.ts](../src/exhibits.ts)、[individuals.ts](../src/life/individuals.ts)、[appeal.ts](../src/appeal.ts)、[main.ts](../src/main.ts) | 分离预览与提交，精确选择暂养个体，重映射造景，入库、复用与事务回滚 | A → B → A 后资产守恒；取消无损；同分同色个体不串号；双击、刷新不重复结算 |
+| [x] T05 横屏与美术 | [museum.ts](../src/museum.ts)、[garden.ts](../src/garden.ts)、[deck.ts](../src/deck.ts)、[viewport.ts](../src/viewport.ts) | 四类外观、缩略和全屏水景、动效、横屏触控、升级前后对照、仓库菜单 | 各规格实际水景与居民一致；手势不误投喂；面板不遮挡确认区；主缸观赏正常 |
 | [ ] T06 经济与回归 | [growth.ts](../src/growth.ts)、[returns.ts](../src/returns.ts)、[tests](../tests) | 校准票价、XP、等级预告和离线收入，补充自动化及真机记录 | 少量优质缸可持续经营；空缸、仓库和重复替换不刷人气或经验；回归清单通过 |
 
 ### 建议分层
