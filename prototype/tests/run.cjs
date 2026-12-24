@@ -149,3 +149,8 @@ assert.throws(() => decode("{}"));
 console.log(
   "Storage, save protection, stale tabs, switch wing, duplicate sale and quota recovery OK",
 );
+
+assert.deepEqual(b.save.fleet.stock, []);
+assert.equal(b.save.fleet.revision, 0);
+assert.equal(b.save.coins, 70);
+assert.throws(() => read({ fleet: { version: 2 } }));

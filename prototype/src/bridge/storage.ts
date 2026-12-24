@@ -26,6 +26,7 @@ function example() {
         { residents: [33, 33, 33, 33, 33], scores: [940, 0, 0, 0, 0] },
       ],
     }),
+    true,
   );
   save.individuals = save.individuals?.slice(0, 10);
   return { format: "sea3d-1" as const, save, sample: true, shift: opening() };
@@ -48,7 +49,7 @@ export function decode(raw: string): Record3D {
   const data = JSON.parse(raw);
   if (data?.format !== "sea3d-1" || typeof data.sample !== "boolean")
     throw Error("3D 存档版本不兼容");
-  const { save } = convert(JSON.stringify(data.save));
+  const { save } = convert(JSON.stringify(data.save), data.sample);
   const shift: Shift = data.shift;
   if (
     !shift ||

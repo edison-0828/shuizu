@@ -1,17 +1,17 @@
-import type { Ledger } from "../../../src/hall";
+import { type Installed, install } from "../tanks/catalog";
 import { upgradeCatalog } from "../../../src/life/migration";
 import { capacity, extensions } from "../../../src/expansion";
 import { wingCount } from "../../../src/ranks";
 import { footprint } from "../../../src/interior";
 
-export type Collection = Ledger & { tankIds: string[] };
+export type Collection = Installed;
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
 const int = (v: number, max = Number.MAX_SAFE_INTEGER, min = 0) =>
   Number.isSafeInteger(v) && v >= min && v <= max;
 // JSON is the ownership boundary. All migrations act exclusively on this copy.
-export function convert(raw: string | null) {
+export function convert(raw: string | null, sample = false) {
   check(raw, "未发现同源存档，请导入 JSON 或体验示例馆");
   let s: Collection;
   try {
@@ -78,6 +78,7 @@ export function convert(raw: string | null) {
       new Set(s.tankIds).size === s.tanks.length,
     "展缸编号异常",
   );
+  install(s, sample);
   const legacy = !s.individuals;
   s.individuals ??= [];
   check(Array.isArray(s.individuals), "个体列表损坏");
@@ -105,7 +106,7 @@ export function convert(raw: string | null) {
       int(wing, wingCount(s.rank!) - 1) &&
         int(t.col, 27, 1) &&
         int(t.row, last - 2, 3) &&
-        int(t.level, 3, 1),
+        int(t.level, 5, 1),
       id + " 越界或等级无效",
     );
     for (let r = t.row - 1; r <= t.row; r++)
