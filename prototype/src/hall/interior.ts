@@ -10,7 +10,7 @@ export function interior(
   floor: Floor,
   sample: boolean,
 ) {
-  const { extra, front, items } = floor;
+  const { extra, front } = floor;
   const rand = random(331);
   const base = new Blocks();
   base.box(0, -0.39, 0, 23.1, 0.76, 16.1, navy);
@@ -100,7 +100,7 @@ export function interior(
     lamp(4.99 * s, front + 1.5, 2.24);
     palm(8.48 * s, front + 1.37, 0.48);
   }
-  for (const slot of floor.seats) {
+  for (const slot of floor.seats.slice(0, 2)) {
     const { x, z } = slot.seat!,
       dir = slot.angle === 0 ? -1 : 1;
     world.add(shadow(x, z, 3, 1.2));
@@ -121,12 +121,6 @@ export function interior(
       g.box(x + j * 0.92, 0.25, z - 0.23 * dir, 0.11, 0.5, 0.12, navy);
       g.box(x + j * 0.92, 0.64, z, 0.1, 0.1, 0.61, gold, 3);
     }
-  }
-  for (const item of items) {
-    const x = X(item.col),
-      z = Z(item.row);
-    if (item.kind < 3) palm(x, z, 0.295);
-    if (item.kind >= 6) lamp(x, z, 1.86);
   }
   kiosk(world, g, front);
   // Back cornice and alternating brass ribs.

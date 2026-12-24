@@ -93,6 +93,7 @@ export class Business {
   rebuild() {
     this.floor = layout(this.save, this.sample);
     this.rep.refresh();
+    this.rep.refreshDecor();
   }
   private remainder = 0;
   constructor(

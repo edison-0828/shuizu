@@ -1,5 +1,6 @@
 import { casing } from "../tanks/art";
-import { modelOf, portraits, ornaments } from "./collection";
+import { ornaments } from "../building/reef";
+import { modelOf, portraits } from "./collection";
 import type { Business } from "../simulation/business";
 import * as T from "three";
 import { mesh, Blocks, navy, gold, mint, day, cream } from "./solids";
@@ -27,7 +28,7 @@ function pane(
       side: front ? T.FrontSide : T.BackSide,
       transparent: front,
       depthWrite: !front,
-      vertexShader: `varying vec3 P,L,N;void main(){L=position;N=normal;P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
+      vertexShader: `varying vec3 P,L,N;void main(){L=position;N=normalize(mat3(modelMatrix)*normal);P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
       fragmentShader:
         waterLib +
         `
@@ -205,6 +206,35 @@ export function exhibits(
   const models = new Map<number, T.Object3D[]>();
   const pixel = portraits(updates),
     groups = new Map<number, T.Group>();
+  const greens = new Map<number, { key: string; mesh?: T.Mesh }>();
+  function plant(
+    i: number,
+    decor: Business["save"]["exhibits"][number]["decor"],
+  ) {
+    const b = only ?? sim.floor.tanks.find((b) => b.index === i)!;
+    const last = greens.get(i),
+      key = JSON.stringify(decor);
+    if (key === last?.key) return;
+    last?.mesh?.geometry.dispose();
+    last?.mesh?.removeFromParent();
+    if (!decor.length) {
+      greens.set(i, { key });
+      return;
+    }
+    const batch = new Blocks();
+    ornaments(batch, b, decor);
+    const leaf = mesh(batch);
+    groups.get(i)!.add(leaf);
+    greens.set(i, { key, mesh: leaf });
+  }
+  function arrange(i: number, x: number, z: number, turn: number) {
+    const b = only ?? sim.floor.tanks.find((b) => b.index === i)!,
+      g = groups.get(i)!;
+    g.rotation.y = (turn * Math.PI) / 2;
+    g.position
+      .set(x, 0, z)
+      .sub(new T.Vector3(b.x, 0, b.z).applyQuaternion(g.quaternion));
+  }
   const displays = only
     ? [only]
     : [
@@ -227,8 +257,11 @@ export function exhibits(
     root.add(world);
     if (b.asset) casing(g, { ...b, asset: b.asset });
     else frame(g, b);
-    if (b.index < 0 || (sim.sample && b.d > 1.9 && b.focus !== 5)) garden(g, b);
-    else ornaments(g, b, sim.save.exhibits[b.index].decor);
+    if (!b.asset) garden(g, b);
+    else {
+      arrange(b.index, b.x, b.z, b.asset.turn ?? 0);
+      plant(b.index, sim.save.exhibits[b.index].decor);
+    }
     world.add(mesh(g));
     const coords: number[] = [];
     const rng = random(39);
@@ -346,6 +379,8 @@ export function exhibits(
   }
   return {
     panes,
+    plant,
+    arrange,
     groups,
     solo(index: number, slot: number) {
       models

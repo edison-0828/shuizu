@@ -1,3 +1,4 @@
+import { span } from "../tanks/geometry";
 import {
   limit,
   types,
@@ -44,7 +45,7 @@ export function workshop(
     preview = null;
   }
   function summary(a: Asset) {
-    const t = types[a.spec];
+    const t = span(a);
     return (
       a.id +
       " · " +
@@ -364,9 +365,9 @@ export function workshop(
     line(
       tiers[a.level - 1] +
         "   ·   " +
-        types[a.spec].cols +
+        span(a).cols +
         "×" +
-        types[a.spec].rows +
+        span(a).rows +
         " 格",
       "tierName",
     );

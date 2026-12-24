@@ -2,7 +2,7 @@
 
 从一家海边小馆开始，打造属于你的水族世界。横屏像素风模拟经营、自由沙盒设计与休闲收集。
 
-**3D 分支** · [运行海风大厅](prototype/README.md) · [3D 开发路线](docs/3D-ROADMAP.md) · [0.3 馆藏与营业验收](docs/3D-03-HALL.md) · [0.4 展缸成长](docs/01-TANKS.md)
+**3D 分支** · [运行海风大厅](prototype/README.md) · [3D 开发路线](docs/3D-ROADMAP.md) · [0.3 馆藏与营业验收](docs/3D-03-HALL.md) · [0.4 展缸成长](docs/01-TANKS.md) · [0.5 自由建造](docs/02-BUILD.md)
 
 **玩法规划** · [十阶段路线图与产品需求](docs/ROADMAP.md) · [阶段 01 展缸开发单](docs/01-TANKS.md)
 

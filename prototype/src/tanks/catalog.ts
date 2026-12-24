@@ -44,7 +44,13 @@ export const tiers = [
   "梦幻水晶缸",
 ];
 export const lights = ["星云紫", "冰川蓝", "琥珀金"];
-export type Asset = { id: string; spec: Spec; level: number; light: number };
+export type Asset = {
+  id: string;
+  turn?: number;
+  spec: Spec;
+  level: number;
+  light: number;
+};
 export type Fleet = {
   version: 1;
   revision: number;
@@ -98,6 +104,9 @@ export function install(s: Installed, sample = false) {
       !/^T\d+$/.test(a.id) ||
       ids.has(a.id) ||
       !specs.includes(a.spec) ||
+      !Number.isInteger(a.turn ?? 0) ||
+      (a.turn ?? 0) < 0 ||
+      (a.turn ?? 0) > 3 ||
       !Number.isInteger(a.level) ||
       a.level < 1 ||
       a.level > (fresh ? 3 : 5) ||

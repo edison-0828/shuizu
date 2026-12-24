@@ -4,8 +4,8 @@ import { solid } from "../hall/solids";
 import { forms } from "../species";
 import type { Business } from "../simulation/business";
 import type { orbit } from "../hall/orbit";
-import { shape, visits, X, Z } from "./geometry";
-import { types, type Asset } from "./catalog";
+import { span, yaw, shape, visits, X, Z } from "./geometry";
+import { type Asset } from "./catalog";
 import { celebrate } from "./surge";
 
 type Display = ReturnType<typeof shape>;
@@ -28,6 +28,7 @@ export function studio(
   canvas: HTMLCanvasElement,
   sim: Business,
   rig: ReturnType<typeof orbit>,
+  refreshFloor: () => void,
 ) {
   const root = document.querySelector("main")!;
   let built = exhibits(world, sim),
@@ -60,9 +61,9 @@ export function studio(
     );
     rig.aimAt((b.h + 1) / 2);
     Object.assign(rig.goal, {
-      x: b.x + frame * aspect * 0.19,
-      z: b.z,
-      yaw: 0.085,
+      x: b.x + frame * aspect * 0.19 * Math.cos(yaw(b.asset)),
+      z: b.z - frame * aspect * 0.19 * Math.sin(yaw(b.asset)),
+      yaw: yaw(b.asset) + 0.085,
       pitch: 0.228,
       zoom: Math.min(4.4, height / frame),
     });
@@ -84,12 +85,13 @@ export function studio(
     if (preview) ghost = exhibits(world, sim, b, residents);
     aim(b);
   }
-  function rebuild(i: number, flash: boolean) {
+  function rebuild(i: number | null, flash: boolean) {
     for (const g of built.groups.values()) release(g);
     sim.rebuild();
+    refreshFloor();
     built = exhibits(world, sim);
     focus(i);
-    if (flash)
+    if (flash && i !== null)
       fx = celebrate(
         world,
         sim.floor.tanks.find((t) => t.index === i)!,
@@ -122,13 +124,13 @@ export function studio(
     placing = b;
     for (const g of [...overlay.children]) release(g as T.Group);
     const c = valid ? 0x36ffac : 0xff304f;
-    const { cols, rows } = types[b.asset.spec];
-    const col = Math.round(b.x / 0.73 + 14),
+    const { cols, rows } = span(b.asset);
+    const col = Math.floor(b.x / 0.73 + 14.01),
       row = Math.round((b.z + 1.92) / 0.74 + (rows - 1) / 2);
     for (let i = 0; i < cols; i++)
       for (let j = 0; j < rows; j++)
         box(
-          X(col + i - (cols - 1) / 2),
+          X(col + i - Math.floor((cols - 1) / 2)),
           Z(row - j),
           0.685,
           0.695,
@@ -136,10 +138,22 @@ export function studio(
           c,
           0.72,
         );
-    for (const x of visits({ ...sim.save.tanks[b.index], col, row }, b.asset))
-      box(X(x), Z(row + 1), 0.45, 0.45, 0.07, 0xffdc60, 0.94);
-    box(b.x, b.z, b.w, b.d, b.h + 0.7, c, 0.28);
-    box(b.x, b.z, b.w, b.d, 0.08, c, 0.67, b.h + 0.7);
+    for (const spot of visits(
+      { ...sim.save.tanks[b.index], col, row },
+      b.asset,
+    ))
+      box(X(spot.col), Z(spot.row), 0.45, 0.45, 0.07, 0xffdc60, 0.94);
+    box(b.x, b.z, cols * 0.73 - 0.25, rows * 0.74 - 0.25, b.h + 0.7, c, 0.28);
+    box(
+      b.x,
+      b.z,
+      cols * 0.73 - 0.25,
+      rows * 0.74 - 0.25,
+      0.08,
+      c,
+      0.67,
+      b.h + 0.7,
+    );
   }
   function place(i: number, fn: (x: number, z: number) => void) {
     clear();
@@ -185,9 +199,11 @@ export function studio(
     );
     if (point)
       drag(
-        Math.round(point.x / 0.73 + 14),
         Math.round(
-          (point.z + 1.92) / 0.74 + (types[placing.asset.spec].rows - 1) / 2,
+          point.x / 0.73 + 14 - (span(placing.asset).cols % 2 ? 0 : 0.5),
+        ),
+        Math.round(
+          (point.z + 1.92) / 0.74 + (span(placing.asset).rows - 1) / 2,
         ),
       );
   }
@@ -210,6 +226,9 @@ export function studio(
     resize() {
       if (drag) overhead();
       else if (framed) aim(framed);
+    },
+    get layout() {
+      return built;
     },
     get panes() {
       return built.panes;

@@ -1,5 +1,5 @@
 import { Blocks, navy, cream, mint, gold } from "../hall/solids";
-import { TAU, cos, sin } from "../geometry";
+import { TAU, cos, sin, random } from "../geometry";
 import type { shape } from "./geometry";
 type Display = ReturnType<typeof shape>;
 const ink = 0x101d3e,
@@ -69,7 +69,7 @@ export function casing(g: Blocks, b: Display) {
     0.823,
     0.063,
     -0.018,
-    [0x997056, 0x377799, 0x40b99c, 0x365092, 0x687acd][l - 1],
+    [0xc49163, 0x377799, 0x40b99c, 0x365092, 0x687acd][l - 1],
     2,
   );
   rim(top, 0.12, 0.067, wall);
@@ -153,6 +153,21 @@ export function casing(g: Blocks, b: Display) {
       }
     }
     if (l === 5) gem(px, top + 0.34, pz, 0.235, 0xb789ff);
+  }
+  // Flecks sit just above the sand, with enough inset to clear curved glass.
+  const rnd = random(175 + b.index);
+  for (let i = 0; i < w * d * 13; i++) {
+    const u = rnd() - 0.5,
+      v = rnd() - 0.5;
+    if (round && u * u + v * v > 0.24) continue;
+    const s = 0.009 + 0.034 * rnd() ** 2;
+    g.oval(
+      [x + (w - 0.18) * u, 0.855, z + v * (d - 0.18)],
+      [s * 1.24, s * 0.64, s],
+      [0xffdfa1, 0x3f918f, 0xfff0ca, 0x86d9cc][i % 4],
+      4,
+      2,
+    );
   }
   // Tier-specific sandy banks and living fronds along the rear.
   for (let j = 0; j < w * 5; j++) {

@@ -7,6 +7,10 @@ export function celebrate(world: T.Group, b: ReturnType<typeof shape>) {
     rng = random(880),
     clock = { value: 0 };
   world.add(root);
+  root.rotation.y = ((b.asset.turn ?? 0) * Math.PI) / 2;
+  root.position
+    .set(b.x, 0, b.z)
+    .sub(new T.Vector3(b.x, 0, b.z).applyQuaternion(root.quaternion));
   const rim =
     b.focus === 5
       ? new T.CylinderGeometry(0.51, 0.51, 1, 52, 1, true)

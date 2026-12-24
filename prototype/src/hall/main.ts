@@ -1,3 +1,6 @@
+import { designer } from "../ui/designer";
+import { designView } from "../building/view";
+import { furnishings } from "../building/furniture";
 import { Store } from "../bridge/storage";
 import { Business } from "../simulation/business";
 import { dashboard } from "../ui/dashboard";
@@ -32,14 +35,19 @@ const store = new Store(),
 const sim = new Business(record.save, record.shift, record.sample);
 const gallery = new T.Group();
 world.add(gallery);
-const visitors = guests(gallery, sim),
+const peopleLayer = new T.Group();
+gallery.add(peopleLayer);
+const visitors = guests(peopleLayer, sim),
   draw = marble(
     scene,
     world,
     renderer,
     sim.floor.extra,
     sim.save.rooms?.[sim.save.wing!],
+    sim.floor.tanks,
   );
+const furnish = furnishings(gallery);
+furnish(sim.floor.items);
 const rear = interior(gallery, g, sim.floor, sim.sample);
 const $ = (id: string) => document.getElementById(id)!;
 let night = false,
@@ -48,6 +56,7 @@ let night = false,
 const rig = orbit(
   canvas,
   (p) => {
+    if (editor.active) return;
     if (hud.open) {
       hud.close();
       return;
@@ -63,19 +72,34 @@ const rig = orbit(
   },
   sim.floor.extra,
 );
-const tanks = studio(world, gallery, canvas, sim, rig);
-const hud = dashboard(store, sim, tanks, (focus) => {
-  if (!store.write()) return;
-  const state = [
-    time,
-    +night,
-    +paused,
-    ...Object.values(tanks.overview),
-    hud.selected ?? -1,
-  ].join(",");
-  location.href =
-    "bay.html?focus=" + focus + "&night=" + Number(night) + "#" + state;
-});
+const tanks = studio(world, gallery, canvas, sim, rig, () =>
+  draw.paint(sim.save.rooms?.[sim.save.wing!], false, sim.floor.tanks),
+);
+const hud = dashboard(
+  store,
+  sim,
+  tanks,
+  (i) => editor.open(i),
+  (focus) => {
+    if (!store.write()) return;
+    const state = [
+      time,
+      +night,
+      +paused,
+      ...Object.values(tanks.overview),
+      hud.selected ?? -1,
+    ].join(",");
+    location.href =
+      "bay.html?focus=" + focus + "&night=" + Number(night) + "#" + state;
+  },
+);
+const editor = designer(
+  store,
+  tanks,
+  designView(world, gallery, canvas, sim, tanks, rig, draw.paint, furnish),
+  rig,
+  hud.close,
+);
 const state = location.hash.slice(1).split(",").map(Number);
 if (
   (state.length === 8 || state.length === 9) &&
@@ -177,6 +201,7 @@ function fit() {
 window.onresize = () => {
   fit();
   tanks.resize();
+  editor.resize();
 };
 fit();
 const dark = new T.Color(0x04122a),
@@ -202,7 +227,7 @@ document.addEventListener("visibilitychange", () => {
 let waterTime = time;
 function step(dt: number) {
   if (!paused) waterTime += dt;
-  if (!paused && !hud.frozen && !store.error) {
+  if (!paused && !editor.active && !hud.frozen && !store.error) {
     const sale = sim.state.lastSale;
     sim.advance(dt, dayKey());
     time = sim.state.time;
@@ -219,6 +244,7 @@ function step(dt: number) {
   rig.update(dt);
   rear.visible = Math.cos(rig.view.yaw) > 0;
   tanks.update(waterTime, dt);
+  peopleLayer.visible = !editor.active;
   visitors.update(time);
   renderer.info.reset();
   draw(rig.camera);
@@ -237,6 +263,9 @@ Object.assign(window, {
       selected: hud.selected,
       fleet: sim.save.fleet,
       workshop: hud.preview(),
+      building: editor.state(),
+      room: sim.save.rooms?.[sim.save.wing!],
+      positions: sim.save.tanks,
       sample: sim.sample,
       coins: sim.save.coins,
       daily: sim.state.daily,
@@ -246,7 +275,7 @@ Object.assign(window, {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       tanks: tanks.panes.map((o) =>
-        o.position.clone().project(rig.camera).toArray(),
+        o.getWorldPosition(new T.Vector3()).project(rig.camera).toArray(),
       ),
     }),
 });

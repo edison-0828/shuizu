@@ -109,6 +109,9 @@ export class Store {
   error = "";
   private previous: string | null = null;
   private invalid = false;
+  get readOnly() {
+    return this.invalid;
+  }
   constructor() {
     try {
       this.previous = localStorage.getItem(key);

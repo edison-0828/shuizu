@@ -1,6 +1,7 @@
 import { X, Z, shape, visits, checkFloor } from "../tanks/geometry";
 export { X, Z };
-import { blocks, seat, tile } from "../../../src/interior";
+import { validateItems, access } from "../building/grid";
+import { seat, tile } from "../../../src/interior";
 import { extensions } from "../../../src/expansion";
 import type { Collection } from "../bridge/convert";
 export type Point = { x: number; z: number };
@@ -15,7 +16,7 @@ export function layout(s: Collection, sample: boolean) {
     front = Z(last),
     extra = front - 5.48 + 0.95;
   const items = s.rooms?.[wing]?.items ?? [],
-    blocked = blocks(items);
+    blocked = validateItems(items, last);
 
   const tanks = s.tanks.flatMap((t, i) =>
     (t.wing ?? 0) === wing ? [shape(t, s.fleet.active[i], i)] : [],
@@ -31,15 +32,17 @@ export function layout(s: Collection, sample: boolean) {
   for (const b of tanks) {
     const t = s.tanks[b.index];
     checkFloor(t, b.asset, last, 0, occupied, blocked);
-    for (const col of visits(t, b.asset)) {
-      const cell = tile(col, t.row + 1);
+    for (const { col, row, angle } of visits(t, b.asset)) {
+      if (col < 0 || col > 28 || row < 0 || row > last)
+        throw Error("观赏点越界，请预留通道");
+      const cell = tile(col, row);
       if (approaches.has(cell)) throw Error("观赏点重叠，请错开展缸");
       approaches.add(cell);
       if (s.exhibits[b.index].residents.length)
         stops.push({
           cell,
           index: b.index,
-          angle: Math.PI + (col - t.col) * 0.142,
+          angle,
         });
     }
   }
@@ -56,13 +59,14 @@ export function layout(s: Collection, sample: boolean) {
   for (const a of items)
     if (seat(a.kind))
       seats.push({
-        cell: tile(a.col, a.row + 1),
+        ...access(a, last),
         index: -2,
-        angle: 0,
         seat: { x: X(a.col), z: Z(a.row) },
       });
   const entrance = tile(12, last),
     exit = tile(18, last);
+  if (blocked.has(entrance) || blocked.has(exit))
+    throw Error("请勿堵住入口或出口通道");
   function route(start: number, end: number, avoid?: Set<number>) {
     if (blocked.has(start) || blocked.has(end)) return null;
     const parent = new Int32Array(29 * (last + 1)).fill(-1),

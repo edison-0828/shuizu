@@ -19,6 +19,7 @@ export function dashboard(
   store: Store,
   sim: Business,
   studio: Studio,
+  design: (i: number) => void,
   bay: (focus: number) => void,
 ) {
   const s = sim.save,
@@ -193,6 +194,7 @@ export function dashboard(
     focus(i);
     solo(i, -1);
     shop.menu(i);
+    button("缸内造景", () => design(i));
     const e = s.exhibits[i];
     line(
       "居民 " +

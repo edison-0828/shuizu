@@ -4,7 +4,7 @@ import { type Installed, install } from "../tanks/catalog";
 import { upgradeCatalog } from "../../../src/life/migration";
 import { extensions } from "../../../src/expansion";
 import { wingCount } from "../../../src/ranks";
-import { footprint } from "../../../src/interior";
+import { validateItems } from "../building/grid";
 
 export type Collection = Installed;
 function check(ok: unknown, message: string): asserts ok {
@@ -112,6 +112,14 @@ export function convert(raw: string | null, sample = false) {
       id + " 越界或等级无效",
     );
     checkFloor(t, s.fleet.active[i], last, wing, occupied, new Set());
+    if (sample && i === 0 && !e.decor) {
+      e.decor = Array.from({ length: 18 }, (_, j) => ({
+        kind: [2, 1, 0, 4, 5, 3][j % 6],
+        size: 1.04 + 0.44 * Math.cos(j * 2.5),
+        x: (j + 0.5) / 18,
+        y: 0.64 + 0.047 * Math.sin(j * 2.5),
+      }));
+    }
     e.decor ??= [];
     e.scores ??= [];
     e.uids ??= [];
@@ -214,19 +222,31 @@ export function convert(raw: string | null, sample = false) {
         room.tiles,
       "装修记录异常",
     );
+    check(
+      int(room.base, 5) &&
+        Object.entries(room.tiles).every(
+          ([p, k]) => int(+p, 29 * (last + 1) - 1) && int(k, 5),
+        ),
+      "地板记录异常",
+    );
+    if (room.owned)
+      check(
+        Array.isArray(room.owned.floors) &&
+          room.owned.floors.every((k) => int(k, 5)) &&
+          Array.isArray(room.owned.counts) &&
+          room.owned.counts.every((n) => int(n)),
+        "本厅家具库存异常",
+      );
     for (const item of room.items) {
       check(
         int(item.kind, 8) && int(item.col, 28) && int(item.row, last),
         "家具越界",
       );
-      for (const p of footprint(item)) {
-        const key = +w * 2000 + p;
-        check(
-          !occupied.has(key) && Math.floor(p / 29) === item.row,
-          "第 " + (+w + 1) + " 厅家具重叠或越界",
-        );
-        occupied.add(key);
-      }
+    }
+    for (const p of validateItems(room.items, last)) {
+      const key = +w * 2000 + p;
+      check(!occupied.has(key), "家具重叠或越界");
+      occupied.add(key);
     }
   }
   return {
