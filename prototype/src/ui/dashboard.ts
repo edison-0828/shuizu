@@ -1,3 +1,5 @@
+import { workshop } from "./workshop";
+import type { Studio } from "../tanks/studio";
 import { wings, wingCount } from "../../../src/ranks";
 import { limit, types } from "../tanks/catalog";
 import { kinds, morphName, accents, morphOf } from "../../../src/catalog";
@@ -16,22 +18,27 @@ const $ = (id: string) => document.getElementById(id)!;
 export function dashboard(
   store: Store,
   sim: Business,
-  focus: (i: number | null) => void,
+  studio: Studio,
   bay: (focus: number) => void,
-  solo: (index: number, slot: number) => void,
 ) {
   const s = sim.save,
     state = sim.state,
     panel = $("panel"),
     content = $("content"),
     root = document.querySelector("main")!;
+  const { focus, solo } = studio;
+  const shop = workshop(store, sim, studio, { show, line, button, tank });
   const wing = s.wing ?? 0;
   let current = "",
     selected = -1,
     last = "";
   function show(title: string, mode: string) {
     root.classList.remove("hide");
-    if (current === "tank" && mode !== "tank") {
+    if (
+      (current === "tank" || current === "work") &&
+      mode !== "tank" &&
+      mode !== "work"
+    ) {
       solo(selected, -1);
       focus(null);
     }
@@ -42,7 +49,7 @@ export function dashboard(
     content.scrollTop = 0;
   }
   function close() {
-    if (current === "tank") {
+    if (current === "tank" || current === "work") {
       solo(selected, -1);
       focus(null);
     }
@@ -69,6 +76,7 @@ export function dashboard(
       }
     };
     content.append(node);
+    return node;
   }
   function message(text: string) {
     const note = line(text, "warning");
@@ -183,6 +191,8 @@ export function dashboard(
       "tank",
     );
     focus(i);
+    solo(i, -1);
+    shop.menu(i);
     const e = s.exhibits[i];
     line(
       "居民 " +
@@ -259,6 +269,14 @@ export function dashboard(
         state.people.filter(waiting).length +
         " 人",
     );
+    line(
+      "展缸成长 " +
+        s.fleet.upgradeXP +
+        " XP   ·   仓库 " +
+        s.fleet.stock.length +
+        " 口",
+      "highlight",
+    );
     line("仅结算当前展厅在线门票。查看报表时暂停营业。");
     button("返回营业", close, true);
   }
@@ -294,6 +312,7 @@ export function dashboard(
   return {
     close,
     tank,
+    preview: () => (current === "work" ? shop.preview() : null),
     get selected() {
       return current === "tank" ? selected : null;
     },

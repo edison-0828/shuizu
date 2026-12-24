@@ -133,8 +133,15 @@ function garden(g: Blocks, b: Display) {
   for (let i = 0; i < b.w * 6; i++) {
     const u = rng() - 0.5,
       x = b.x + u * (b.w - 0.98),
-      z = b.z + (rng() - 0.5) * (b.d - 1.37) * (b.focus === 5 ? 0.67 : 1);
-    const height = (0.31 + rng() * 0.51) * (1 + Math.abs(u) * 1.45);
+      z =
+        b.z +
+        (rng() - (b.index < 0 ? 0.5 : 0.91)) *
+          (b.d - 1.37) *
+          (b.focus === 5 ? 0.67 : 1);
+    const height =
+      (b.index < 0 ? 1 : 0.54) *
+      (0.31 + rng() * 0.51) *
+      (1 + Math.abs(u) * 1.45);
     g.oval([x, 0.847, z], [0.6, 0.03, 0.49], 0x133363, 8, 2);
     g.oval(
       [x, 0.89, z],
@@ -187,25 +194,32 @@ function garden(g: Blocks, b: Display) {
     }
   }
 }
-export function exhibits(root: T.Group, sim: Business) {
+export function exhibits(
+  root: T.Group,
+  sim: Business,
+  only?: Business["floor"]["tanks"][number],
+  residents?: number[],
+) {
   const panes: T.Mesh[] = [],
     updates: ((time: number) => void)[] = [];
   const models = new Map<number, T.Object3D[]>();
   const pixel = portraits(updates),
     groups = new Map<number, T.Group>();
-  const displays = [
-    {
-      asset: undefined,
-      x: 0,
-      z: -5,
-      w: 15,
-      d: 4.8,
-      h: 5.35,
-      focus: 1,
-      index: -1,
-    },
-    ...sim.floor.tanks,
-  ];
+  const displays = only
+    ? [only]
+    : [
+        {
+          asset: undefined,
+          x: 0,
+          z: -5,
+          w: 15,
+          d: 4.8,
+          h: 5.35,
+          focus: 1,
+          index: -1,
+        },
+        ...sim.floor.tanks,
+      ];
   for (const b of displays) {
     const world = new T.Group(),
       g = new Blocks();
@@ -298,7 +312,7 @@ export function exhibits(root: T.Group, sim: Business) {
         );
     } else {
       models.set(b.index, []);
-      const list = sim.save.exhibits[b.index].residents;
+      const list = residents ?? sim.save.exhibits[b.index].residents;
       list.forEach((kind, i) => {
         const model = modelOf(kind),
           jelly = model === 5;
@@ -307,7 +321,7 @@ export function exhibits(root: T.Group, sim: Business) {
           return;
         }
         const scale =
-          sim.sample && b.w > 3
+          sim.sample && b.w > 3 && list.length <= 8
             ? jelly
               ? 0.54
               : i
@@ -319,11 +333,13 @@ export function exhibits(root: T.Group, sim: Business) {
         animal(
           model,
           scale,
-          0.89 + b.h * (0.28 + (0.48 * (i + 0.5)) / list.length),
+          0.89 + b.h * (0.25 + (0.51 * (i + 0.5)) / list.length),
           i * 2.41,
           (b.w / 2 - scale * 1.32) * (jelly ? 0.59 : 0.93),
-          b.d * (jelly ? 0.255 : 0.18),
-          jelly ? 0.24 : 0.54,
+          b.d * (jelly ? 0.255 : 0.12 + 0.04 * (i % 4)),
+          jelly
+            ? 0.18 + (i % 3) * 0.03
+            : (1.24 + 0.13 * (i % 5)) / Math.max(2.5, b.w),
         );
       });
     }

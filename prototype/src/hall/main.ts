@@ -4,7 +4,7 @@ import { dashboard } from "../ui/dashboard";
 import * as T from "three";
 import { Blocks, day } from "./solids";
 import { interior } from "./interior";
-import { exhibits } from "./exhibits";
+import { studio } from "../tanks/studio";
 import { guests } from "./guests";
 import { marble } from "./marble";
 import { orbit } from "./orbit";
@@ -32,8 +32,7 @@ const store = new Store(),
 const sim = new Business(record.save, record.shift, record.sample);
 const gallery = new T.Group();
 world.add(gallery);
-const tanks = exhibits(world, sim),
-  visitors = guests(gallery, sim),
+const visitors = guests(gallery, sim),
   draw = marble(
     scene,
     world,
@@ -64,46 +63,19 @@ const rig = orbit(
   },
   sim.floor.extra,
 );
-let savedView: typeof rig.goal | undefined;
-const hud = dashboard(
-  store,
-  sim,
-  (i) => {
-    root.classList.toggle("detail", i !== null);
-    gallery.visible = i === null;
-    for (const [index, group] of tanks.groups)
-      group.visible = i === null || index === i;
-    if (i === null) {
-      rig.aimAt(1.93);
-      if (savedView) Object.assign(rig.goal, savedView);
-      savedView = undefined;
-      return;
-    }
-    savedView ??= { ...rig.goal };
-    const b = sim.floor.tanks.find((t) => t.index === i)!;
-    rig.aimAt((b.h + 0.92) / 2);
-    Object.assign(rig.goal, {
-      x: b.x + b.w * 0.53,
-      z: b.z,
-      yaw: 0.065,
-      pitch: 0.23,
-      zoom: Math.min(4.2, 10.9 / (b.h + 1.13)),
-    });
-  },
-  (focus) => {
-    if (!store.write()) return;
-    const state = [
-      time,
-      +night,
-      +paused,
-      ...Object.values(savedView ?? rig.view),
-      hud.selected ?? -1,
-    ].join(",");
-    location.href =
-      "bay.html?focus=" + focus + "&night=" + Number(night) + "#" + state;
-  },
-  tanks.solo,
-);
+const tanks = studio(world, gallery, canvas, sim, rig);
+const hud = dashboard(store, sim, tanks, (focus) => {
+  if (!store.write()) return;
+  const state = [
+    time,
+    +night,
+    +paused,
+    ...Object.values(tanks.overview),
+    hud.selected ?? -1,
+  ].join(",");
+  location.href =
+    "bay.html?focus=" + focus + "&night=" + Number(night) + "#" + state;
+});
 const state = location.hash.slice(1).split(",").map(Number);
 if (
   (state.length === 8 || state.length === 9) &&
@@ -202,7 +174,10 @@ function fit() {
   const pixels = Math.min(cap, Math.round(h * devicePixelRatio * 0.93));
   renderer.setSize(Math.round((pixels * w) / h), pixels, false);
 }
-window.onresize = fit;
+window.onresize = () => {
+  fit();
+  tanks.resize();
+};
 fit();
 const dark = new T.Color(0x04122a),
   bright = new T.Color(0x185678);
@@ -224,7 +199,9 @@ document.addEventListener("visibilitychange", () => {
   last = performance.now();
   if (document.hidden) persist();
 });
+let waterTime = time;
 function step(dt: number) {
+  if (!paused) waterTime += dt;
   if (!paused && !hud.frozen && !store.error) {
     const sale = sim.state.lastSale;
     sim.advance(dt, dayKey());
@@ -236,12 +213,12 @@ function step(dt: number) {
     }
   }
   hud.update();
-  shared.clock.value = time;
+  shared.clock.value = waterTime;
   day.value += ((night ? 0 : 1) - day.value) * (1 - Math.exp(-dt * 1.7));
   (scene.background as T.Color).lerpColors(dark, bright, day.value);
   rig.update(dt);
   rear.visible = Math.cos(rig.view.yaw) > 0;
-  tanks.update(time);
+  tanks.update(waterTime, dt);
   visitors.update(time);
   renderer.info.reset();
   draw(rig.camera);
@@ -258,6 +235,8 @@ Object.assign(window, {
       visitors: sim.count,
       people: sim.state.people.map((p) => [p.id, p.phase, p.x, p.z]),
       selected: hud.selected,
+      fleet: sim.save.fleet,
+      workshop: hud.preview(),
       sample: sim.sample,
       coins: sim.save.coins,
       daily: sim.state.daily,

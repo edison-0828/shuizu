@@ -348,6 +348,120 @@
           touch-action: none;
         }
       }
+
+      #content .tierName {
+        font-size: 1.16em;
+        color: #ffe09a;
+        letter-spacing: 0.04em;
+      }
+      #content button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      #content .pick {
+        display: flex;
+        align-items: center;
+        gap: 0.9em;
+        text-align: left;
+        width: 100%;
+        line-height: 1.6;
+        border: 1px solid #5cacae60;
+        white-space: normal;
+        background: #144560;
+      }
+      #content .pick:hover,
+      #content .pick[aria-pressed="true"] {
+        background: #236878;
+        border-color: #ffce74;
+      }
+      .pick canvas {
+        height: 3em;
+        width: 4.1em;
+      }
+      .mini {
+        display: grid;
+        place-items: center;
+        width: 3em;
+        height: 2.4em;
+        background: linear-gradient(#51eadc, #1175ac 38%, #173765);
+        border-block: 3px solid #efb25a;
+        text-shadow: 0 2px #123;
+      }
+      .mini.long {
+        width: 4.2em;
+        height: 1.84em;
+      }
+      .mini.cylinder {
+        border-radius: 45% / 18%;
+        background: linear-gradient(#efb5ff, #5359da);
+      }
+      .mini.panorama {
+        width: 5em;
+      }
+      .stepRow {
+        display: flex;
+        gap: 0.25em;
+        text-align: center;
+      }
+      .stepRow span {
+        flex: 1;
+        background: #14435f;
+        padding: 0.44em 0;
+        border-radius: 4px;
+        font-size: 0.88em;
+      }
+      .stepRow .next {
+        background: #ffdc86;
+        color: #122641;
+      }
+      .prize {
+        animation: rise 0.65s cubic-bezier(0.16, 1.6, 0.35, 1) both;
+      }
+      .sum.prize {
+        animation-delay: 0.25s;
+      }
+      @keyframes rise {
+        from {
+          transform: translateY(1em) scale(0.75);
+          opacity: 0;
+        }
+      }
+      .building header {
+        pointer-events: none;
+      }
+
+      #content .grade {
+        border-left: 5px solid var(--band);
+        font-size: 0.92em;
+        padding: 0.43em 0.81em;
+        margin: 0.28em 0;
+      }
+      .g1 {
+        --band: #de975d;
+      }
+      .g2 {
+        --band: #99d8fa;
+      }
+      .g3 {
+        --band: #4deac4;
+      }
+      .g4 {
+        --band: #ffd167;
+      }
+      .g5 {
+        --band: #ecacff;
+      }
+      #content .grade[aria-pressed="true"] {
+        color: #ffebba;
+        box-shadow: inset 0 0 0 1px #ffdb87;
+      }
+      @media (max-height: 450px), (orientation: portrait) {
+        #content .grade {
+          font-size: 0.9em;
+          padding: 0.3em 0.63em;
+          line-height: 1.44;
+        }
+      }
     </style>
   </head>
   <body>

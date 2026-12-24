@@ -11,14 +11,15 @@ export const modelOf = (k: number) =>
   k === 0 ? 2 : k === 1 ? 3 : k === 24 ? 4 : k === 33 ? 5 : 0;
 export function ornaments(g: Blocks, b: Basin, decor: Ornament[]) {
   for (const d of decor) {
+    const h = Math.min(0.94, d.size * 0.45),
+      inset = Math.max(0.32, 0.47 * h);
     const u = Math.max(-0.5, Math.min(0.5, d.x - 0.5)),
-      x = b.x + u * (b.w - 0.65),
+      x = b.x + u * (b.w - 2 * inset),
       z =
         b.z +
         Math.max(-0.45, Math.min(0.45, (d.y - 0.71) * 2.6)) *
-          (b.d - 0.68) *
-          (b.focus === 5 ? Math.sqrt(1 - 4 * u * u) : 1),
-      h = d.size * 0.45;
+          (b.d - 2 * inset) *
+          (b.focus === 5 ? Math.sqrt(1 - 4 * u * u) : 1);
     if (d.kind % 3 === 2) {
       g.oval(
         [x, 0.88, z],

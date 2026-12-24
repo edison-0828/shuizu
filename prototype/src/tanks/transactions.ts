@@ -159,19 +159,29 @@ export function plan(record: Record3D, r: Order) {
     const map = layout(s, next.sample);
     for (const v of next.shift.people) {
       if (v.cell < 0 || v.phase === "out") continue;
-      if (!map.route(map.entrance, v.cell)) {
+      const displaced = !map.route(map.entrance, v.cell);
+      if (displaced) {
         v.cell = map.entrance;
         Object.assign(v, position(v.cell));
       }
-      if (
-        v.target?.index === i ||
-        v.path.some((p) => floor.blocked.has(p)) ||
-        v.phase === "leave"
-      ) {
-        v.target = null;
-        v.phase = "leave";
+      const retarget = v.target?.index === i;
+      if (retarget) {
+        const free = map.stops.filter(
+          (stop) =>
+            stop.index === i &&
+            !next.shift.people.some(
+              (other) => other !== v && other.target?.cell === stop.cell,
+            ),
+        );
+        const same = free.find((stop) => stop.cell === v.target?.cell);
+        v.target = same ?? free[0] ?? null;
+        if (same && !displaced && !v.path.some((p) => floor.blocked.has(p)))
+          continue;
+      }
+      if (displaced || retarget || v.path.some((p) => floor.blocked.has(p))) {
+        v.phase = v.target ? "walk" : "leave";
         v.age = 0;
-        v.path = map.route(v.cell, map.exit)!;
+        v.path = map.route(v.cell, v.target?.cell ?? map.exit)!;
         Object.assign(v, position(v.cell));
       }
     }
