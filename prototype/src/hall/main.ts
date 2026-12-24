@@ -1,3 +1,5 @@
+import { feeding } from "../life/feed";
+import { journey } from "../life/journey";
 import { designer } from "../ui/designer";
 import { designView } from "../building/view";
 import { furnishings } from "../building/furniture";
@@ -16,12 +18,13 @@ const root = document.querySelector("main")!,
   canvas = document.querySelector("canvas")!;
 const capture = new URLSearchParams(location.search).has("capture");
 if (
-  !canvas.getContext("webgl2", { alpha: false, preserveDrawingBuffer: capture })
+  !canvas.getContext("webgl2", { alpha: true, preserveDrawingBuffer: capture })
 ) {
   root.textContent = "观赏大厅需要 WebGL 2，请开启硬件加速";
   throw Error("WebGL2 unavailable");
 }
 const renderer = new T.WebGLRenderer({
+  alpha: true,
   canvas,
   preserveDrawingBuffer: capture,
 });
@@ -57,6 +60,10 @@ const rig = orbit(
   canvas,
   (p) => {
     if (editor.active) return;
+    if (feeder.active) {
+      feeder.tap(p);
+      return;
+    }
     if (hud.open) {
       hud.close();
       return;
@@ -80,6 +87,10 @@ const hud = dashboard(
   sim,
   tanks,
   (i) => editor.open(i),
+  (i) => {
+    hud.close();
+    feeder.open(i);
+  },
   (focus) => {
     if (!store.write()) return;
     const state = [
@@ -100,6 +111,8 @@ const editor = designer(
   rig,
   hud.close,
 );
+const feeder = feeding(canvas, tanks, rig);
+const life = journey(renderer, store, tanks, hud);
 const state = location.hash.slice(1).split(",").map(Number);
 if (
   (state.length === 8 || state.length === 9) &&
@@ -202,6 +215,8 @@ window.onresize = () => {
   fit();
   tanks.resize();
   editor.resize();
+  feeder.fit();
+  if (life.active) life.fit();
 };
 fit();
 const dark = new T.Color(0x04122a),
@@ -226,8 +241,15 @@ document.addEventListener("visibilitychange", () => {
 });
 let waterTime = time;
 function step(dt: number) {
-  if (!paused) waterTime += dt;
-  if (!paused && !editor.active && !hud.frozen && !store.error) {
+  if (life.step(dt)) return;
+  if (!paused || feeder.active) waterTime += dt;
+  if (
+    !paused &&
+    !editor.active &&
+    !feeder.active &&
+    !hud.frozen &&
+    !store.error
+  ) {
     const sale = sim.state.lastSale;
     sim.advance(dt, dayKey());
     time = sim.state.time;
@@ -243,7 +265,8 @@ function step(dt: number) {
   (scene.background as T.Color).lerpColors(dark, bright, day.value);
   rig.update(dt);
   rear.visible = Math.cos(rig.view.yaw) > 0;
-  tanks.update(waterTime, dt);
+  tanks.update(waterTime, paused && !feeder.active ? 0 : dt);
+  feeder.update();
   peopleLayer.visible = !editor.active;
   visitors.update(time);
   renderer.info.reset();
@@ -262,6 +285,8 @@ Object.assign(window, {
       people: sim.state.people.map((p) => [p.id, p.phase, p.x, p.z]),
       selected: hud.selected,
       fleet: sim.save.fleet,
+      feed: feeder.report(),
+      life: life.report(),
       workshop: hud.preview(),
       building: editor.state(),
       room: sim.save.rooms?.[sim.save.wing!],

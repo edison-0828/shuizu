@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node tests/run.cjs",
-    "build": "tsc && esbuild src/main.ts --bundle --minify --outfile=aquarium.js && esbuild src/hall/main.ts --bundle --minify --outfile=hall.js"
+    "build": "tsc && node build.cjs"
   },
   "keywords": [],
   "author": "",

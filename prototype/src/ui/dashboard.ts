@@ -20,6 +20,7 @@ export function dashboard(
   sim: Business,
   studio: Studio,
   design: (i: number) => void,
+  feed: (i: number) => void,
   bay: (focus: number) => void,
 ) {
   const s = sim.save,
@@ -113,7 +114,7 @@ export function dashboard(
       confirm(info.record, info.notes);
     }
   }
-  function library() {
+  function library(recent: number[] = []) {
     show("我的水族馆", "library");
     line(
       (sim.sample ? "示例馆" : "独立馆藏") +
@@ -124,6 +125,16 @@ export function dashboard(
         " 只",
       "highlight",
     );
+    if (recent.length) {
+      line("暂养箱 · 新伙伴", "highlight");
+      for (const uid of recent) {
+        const f = s.individuals!.find((f) => f.uid === uid)!;
+        line("#" + uid + "　" + kinds[f.kind] + " · " + morphName(f.kind));
+      }
+      line("选择展缸，点「调整居民」将新伙伴接回。");
+      for (const b of sim.floor.tanks)
+        button("前往 " + s.tankIds[b.index], () => tank(b.index));
+    }
     button("读取原版副本", () => load(original()), true);
     button("导入 JSON", () => $("file").click());
     line(
@@ -179,6 +190,7 @@ export function dashboard(
     if (i < 0) {
       show("鲸鲨全景缸", "feature");
       line("公共展景 · 不占用馆藏名额");
+      button("互动投喂", () => feed(i), true);
       button("潜入珊瑚浅湾", () => bay(1), true);
       return;
     }
@@ -194,6 +206,7 @@ export function dashboard(
     focus(i);
     solo(i, -1);
     shop.menu(i);
+    button("互动投喂", () => feed(i), true);
     button("缸内造景", () => design(i));
     const e = s.exhibits[i];
     line(
@@ -235,7 +248,7 @@ export function dashboard(
     });
     if (sim.sample) button("潜入珊瑚浅湾", () => bay(i === 0 ? 2 : 5), true);
     button("返回展厅", close, true);
-    button("全部展缸", library);
+    button("全部展缸", () => library());
   }
   function report() {
     show("今日营业", "report");
@@ -283,9 +296,9 @@ export function dashboard(
     button("返回营业", close, true);
   }
   $("close").onclick = close;
-  $("library").onclick = library;
+  $("library").onclick = () => library();
   $("report").onclick = report;
-  $("warning").onclick = library;
+  $("warning").onclick = () => library();
   let lastX = 0;
   content.addEventListener("touchstart", (e) => {
     lastX = e.touches[0].clientX;
@@ -313,6 +326,7 @@ export function dashboard(
     (sim.sample ? "示例馆" : wings[wing].name) + " Lv." + s.rank;
   return {
     close,
+    library,
     tank,
     preview: () => (current === "work" ? shop.preview() : null),
     get selected() {

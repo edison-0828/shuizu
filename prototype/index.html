@@ -462,6 +462,185 @@
           line-height: 1.44;
         }
       }
+
+      #journeys {
+        position: absolute;
+        right: max(2.4%, env(safe-area-inset-right));
+        bottom: max(4%, env(safe-area-inset-bottom));
+        display: flex;
+        gap: 0.38em;
+        z-index: 3;
+      }
+      #journeys button,
+      #mooring button,
+      #notice {
+        background: #092741ef;
+        border: 2px solid #7bd1ce;
+        box-shadow:
+          inset 0 -3px #031e37,
+          0 3px #03183299;
+        border-radius: 0.58em;
+        padding: 0.65em 0.9em;
+      }
+      #journeys #fish,
+      #mooring .boatActions button:last-child {
+        background: #ffd075;
+        color: #0a2440;
+        border-color: #fff2aa;
+        box-shadow:
+          inset 0 -3px #cc8341,
+          0 3px #03183288;
+      }
+      #journeys button:hover,
+      #mooring button:hover {
+        filter: brightness(1.21);
+      }
+      footer,
+      #voyage,
+      .hide #journeys,
+      .detail #journeys,
+      .design #journeys,
+      main:has(#panel:not([hidden])) #journeys {
+        display: none;
+      }
+      #notice {
+        position: absolute;
+        z-index: 14;
+        bottom: 16%;
+        left: 35%;
+        transform: translateX(-50%);
+        color: #a5ffe9;
+        pointer-events: none;
+        max-width: 65%;
+      }
+      .away > :not(#voyage, #mooring, #notice) {
+        display: none !important;
+      }
+      .boarding:after {
+        content: "读取海域图册…";
+        display: grid;
+        place-items: center;
+        position: absolute;
+        inset: 0;
+        background: #031d36bb;
+        z-index: 13;
+      }
+      .away #voyage {
+        display: block;
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        touch-action: none;
+      }
+      #mooring:not([hidden]) {
+        display: flex;
+        position: absolute;
+        z-index: 10;
+        top: 6%;
+        bottom: 6%;
+        left: 24%;
+        right: 24%;
+        background: #07243ef7;
+        border: 3px solid #e6c57b;
+        border-radius: 1em;
+        padding: 1em;
+        flex-direction: column;
+        gap: 0.62em;
+        text-align: center;
+      }
+      .destinations {
+        display: flex;
+        flex-direction: column;
+        gap: 0.54em;
+        overflow-y: auto;
+        touch-action: pan-y;
+        flex: 1;
+        overscroll-behavior: contain;
+      }
+      #mooring .destinations button {
+        background: #12405a;
+        border-width: 1px 1px 1px 0.3em;
+        padding: 0.9em 0.3em;
+        white-space: normal;
+        line-height: 1.45;
+      }
+      .catchName {
+        font-size: 1.25em;
+      }
+      .pickTitle {
+        color: #ffdb8e;
+      }
+      .boatActions {
+        display: flex;
+        justify-content: center;
+        gap: 0.74em;
+      }
+      @media (max-height: 500px), (max-width: 500px) {
+        #journeys {
+          right: max(1%, env(safe-area-inset-right));
+        }
+        #journeys button {
+          padding: 0.55em 0.62em;
+        }
+        #mooring:not([hidden]) {
+          left: 18%;
+          right: 18%;
+        }
+      }
+      @media (orientation: landscape) and (max-aspect-ratio: 1.56),
+        (orientation: portrait) and (min-aspect-ratio: 0.64),
+        (orientation: landscape) and (max-width: 680px),
+        (orientation: portrait) and (max-height: 680px) {
+        nav {
+          bottom: 15%;
+        }
+      }
+
+      #feedBar,
+      .feeding header,
+      .feeding nav,
+      .feeding aside,
+      .feeding .tools,
+      .feeding #gain,
+      .feeding #journeys {
+        display: none;
+      }
+      .feeding #feedBar {
+        position: absolute;
+        inset: max(3%, env(safe-area-inset-top)) 3% auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        pointer-events: none;
+      }
+      #feedBar button,
+      #feedBar b,
+      #feedBar span {
+        padding: 0.58em 0.92em;
+        background: #092741ee;
+        color: #b3fafa;
+        border-radius: 0.64em;
+        border: 2px solid #58949e;
+        box-shadow: 0 3px #09182c77;
+      }
+      #feedBar button {
+        pointer-events: auto;
+        color: white;
+      }
+      #feedBar span {
+        position: absolute;
+        top: calc(94 * min(1vh, 1vw));
+        left: 50%;
+        transform: translate(-50%, -100%);
+        background: #0d3753df;
+        color: #ffe8a2;
+      }
+      @media (max-height: 500px), (max-width: 500px) {
+        #feedBar {
+          font-size: 12px;
+        }
+      }
     </style>
   </head>
   <body>

@@ -158,3 +158,5 @@ assert.throws(() => read({ fleet: { version: 2 } }));
 require("./growth.cjs")(load);
 
 require("./layout.cjs")(load);
+
+require("./collection.cjs")(load);

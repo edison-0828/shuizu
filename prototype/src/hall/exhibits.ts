@@ -1,6 +1,7 @@
+import { schoolView } from "../life/feedingArt";
 import { casing } from "../tanks/art";
 import { ornaments } from "../building/reef";
-import { modelOf, portraits } from "./collection";
+import { modelOf, portrait } from "./collection";
 import type { Business } from "../simulation/business";
 import * as T from "three";
 import { mesh, Blocks, navy, gold, mint, day, cream } from "./solids";
@@ -203,9 +204,9 @@ export function exhibits(
 ) {
   const panes: T.Mesh[] = [],
     updates: ((time: number) => void)[] = [];
+  const schools = new Map<number, ReturnType<typeof schoolView>>();
   const models = new Map<number, T.Object3D[]>();
-  const pixel = portraits(updates),
-    groups = new Map<number, T.Group>();
+  const groups = new Map<number, T.Group>();
   const greens = new Map<number, { key: string; mesh?: T.Mesh }>();
   function plant(
     i: number,
@@ -297,15 +298,7 @@ export function exhibits(
     glass.userData.index = b.index;
     panes.push(glass);
     world.add(glass, pane(b, false));
-    function animal(
-      k: number,
-      size: number,
-      y: number,
-      phase: number,
-      span: number,
-      depth: number,
-      rate: number,
-    ) {
+    function animal(k: number, size: number) {
       const material = skin(k, k === 5),
         fish = new T.Mesh(forms[k]!, material);
       material.uniforms.sun = { value: 0.91 };
@@ -314,43 +307,35 @@ export function exhibits(
       fish.scale.setScalar(size);
       if (size < 0.62) fish.layers.set(1);
       world.add(fish);
-      models.get(b.index)?.push(fish);
+      if (k !== 1) {
+        models.get(b.index)!.push(fish);
+        return;
+      }
       updates.push((t) => {
-        const a = phase + t * rate;
+        const a = t * 0.184 - 0.1;
         fish.position.set(
-          b.x + sin(a) * span,
-          y + (b.index < 0 ? 0.19 : 0.071) * sin(a * 2 + t * 0.37 + phase),
-          b.z + cos(a) * depth,
+          b.x + sin(a) * 4.03,
+          3.63 + 0.19 * sin(a * 2 + t * 0.37 - 0.1),
+          b.z + cos(a) * 0.57,
         );
-        fish.rotation.y =
-          k === 5 ? a : Math.atan2(sin(a) * depth, cos(a) * span);
-        fish.rotation.z = k === 5 ? 0.13 * sin(a) : 0.064 * cos(a * 2);
-        material.uniforms.beat.value =
-          t * (k === 1 ? 2 : k === 5 ? 2.8 : 5.3) + phase;
-        material.uniforms.turn.value =
-          k === 5 ? 0 : -0.31 * Math.pow(sin(a), 8);
+        fish.rotation.y = Math.atan2(sin(a) * 0.57, cos(a) * 4.03);
+        fish.rotation.z = 0.064 * cos(a * 2);
+        material.uniforms.beat.value = t * 2 - 0.1;
+        material.uniforms.turn.value = -0.31 * Math.pow(sin(a), 8);
       });
     }
+    models.set(b.index, []);
     if (b.focus === 1) {
-      animal(1, 2.64, 3.63, -0.1, 4.03, 0.57, 0.184);
+      animal(1, 2.64);
       for (let i = 0; i < 10; i++)
-        animal(
-          i % 4 ? 3 : 2,
-          0.25 + (i % 3) * 0.062,
-          1.95 + (i % 4) * 0.28,
-          i * 0.31 + 0.31,
-          6,
-          0.94,
-          0.28,
-        );
+        animal(i % 4 ? 3 : 2, 0.25 + (i % 3) * 0.062);
     } else {
-      models.set(b.index, []);
       const list = residents ?? sim.save.exhibits[b.index].residents;
       list.forEach((kind, i) => {
         const model = modelOf(kind),
           jelly = model === 5;
         if (!model) {
-          models.get(b.index)!.push(pixel(world, b, kind, i, list.length));
+          models.get(b.index)!.push(portrait(world));
           return;
         }
         const scale =
@@ -363,21 +348,17 @@ export function exhibits(
             : jelly
               ? 0.39
               : 0.305;
-        animal(
-          model,
-          scale,
-          0.89 + b.h * (0.25 + (0.51 * (i + 0.5)) / list.length),
-          i * 2.41,
-          (b.w / 2 - scale * 1.32) * (jelly ? 0.59 : 0.93),
-          b.d * (jelly ? 0.255 : 0.12 + 0.04 * (i % 4)),
-          jelly
-            ? 0.18 + (i % 3) * 0.03
-            : (1.24 + 0.13 * (i % 5)) / Math.max(2.5, b.w),
-        );
+        animal(model, scale);
       });
     }
+    const ids =
+      b.index < 0
+        ? Array.from({ length: 10 }, (_, j) => (j % 4 ? 1 : 0))
+        : (residents ?? sim.save.exhibits[b.index].residents);
+    schools.set(b.index, schoolView(world, b, ids, models.get(b.index)!));
   }
   return {
+    schools,
     panes,
     plant,
     arrange,
@@ -387,7 +368,8 @@ export function exhibits(
         .get(index)
         ?.forEach((model, i) => (model.visible = slot === -1 || slot === i));
     },
-    update(t: number) {
+    update(t: number, dt: number) {
+      schools.forEach((s) => s.update(dt));
       updates.forEach((fn) => fn(t));
     },
   };

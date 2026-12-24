@@ -233,6 +233,11 @@ export function studio(
     get panes() {
       return built.panes;
     },
+    isolate(i: number) {
+      clear();
+      gallery.visible = false;
+      for (const [index, g] of built.groups) g.visible = index === i;
+    },
     focus,
     place,
     draw,
@@ -241,8 +246,8 @@ export function studio(
       built.solo(i, j);
     },
     update(t: number, dt: number) {
-      built.update(t);
-      ghost?.update(t);
+      built.update(t, dt);
+      ghost?.update(t, dt);
       fx?.update(dt);
     },
   };
