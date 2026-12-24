@@ -7,7 +7,7 @@ import { shared, waterLib } from "../light";
 import { forms } from "../species";
 import { skin } from "../material";
 
-type Display = Business["floor"]["tanks"][number];
+type Display = Omit<Business["floor"]["tanks"][number], "asset">;
 function pane(b: Display, front: boolean) {
   const round = b.focus === 5;
   const m = new T.Mesh(
@@ -176,7 +176,16 @@ export function exhibits(root: T.Group, sim: Business) {
   const pixel = portraits(updates),
     groups = new Map<number, T.Group>();
   const displays = [
-    { x: 0, z: -5, w: 15, d: 4.8, h: 5.35, focus: 1, index: -1 },
+    {
+      asset: undefined,
+      x: 0,
+      z: -5,
+      w: 15,
+      d: 4.8,
+      h: 5.35,
+      focus: 1,
+      index: -1,
+    },
     ...sim.floor.tanks,
   ];
   for (const b of displays) {

@@ -1,3 +1,4 @@
+import { checkFloor } from "../tanks/geometry";
 import { type Installed, install } from "../tanks/catalog";
 import { upgradeCatalog } from "../../../src/life/migration";
 import { capacity, extensions } from "../../../src/expansion";
@@ -109,12 +110,7 @@ export function convert(raw: string | null, sample = false) {
         int(t.level, 5, 1),
       id + " 越界或等级无效",
     );
-    for (let r = t.row - 1; r <= t.row; r++)
-      for (let x = t.col - 1; x <= t.col + 1; x++) {
-        const p = wing * 2000 + r * 29 + x;
-        check(!occupied.has(p), id + " 与其他展缸重叠");
-        occupied.add(p);
-      }
+    checkFloor(t, s.fleet.active[i], last, wing, occupied, new Set());
     e.decor ??= [];
     e.scores ??= [];
     e.uids ??= [];

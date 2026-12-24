@@ -97,9 +97,7 @@ export function interior(
     palm(9.55 * s, -3.7, 0.73);
     palm(8.76 * s, -2.96, 0.51);
     palm(s * 9.82, front + 1.45, 0.77);
-    if (sample) palm(s * 10.62, 0.26, 0.39);
     lamp(4.99 * s, front + 1.5, 2.24);
-    if (sample) lamp(s * 10.48, -0.84, 2.55);
     palm(8.48 * s, front + 1.37, 0.48);
   }
   for (const slot of floor.seats) {

@@ -1,9 +1,9 @@
+import { X, Z, shape, visits, checkFloor } from "../tanks/geometry";
+export { X, Z };
 import { blocks, seat, tile } from "../../../src/interior";
 import { extensions } from "../../../src/expansion";
 import type { Collection } from "../bridge/convert";
 export type Point = { x: number; z: number };
-export const X = (c: number) => (c - 14) * 0.73,
-  Z = (r: number) => -1.92 + r * 0.74;
 export const position = (cell: number) => ({
   x: X(cell % 29),
   z: Z(Math.floor(cell / 29)),
@@ -16,54 +16,34 @@ export function layout(s: Collection, sample: boolean) {
     extra = front - 5.48 + 0.95;
   const items = s.rooms?.[wing]?.items ?? [],
     blocked = blocks(items);
-  const tanks = s.tanks.flatMap((t, i) => {
-    if ((t.wing ?? 0) !== wing) return [];
-    const round = sample && i === 1;
-    const x = sample ? (i ? 7 : -7) : X(t.col),
-      z = sample ? 1.84 : Z(t.row - 0.5);
-    return [
-      {
-        x,
-        z,
-        w: sample ? (round ? 3.8 : 4.6) : 2.12,
-        d: sample ? (round ? 3.8 : 3.3) : 1.34,
-        h: sample ? (round ? 3.88 : 3.1) : 1.56 + t.level * 0.31,
-        focus: round ? 5 : 2,
-        index: i,
-      },
-    ];
-  });
+
+  const tanks = s.tanks.flatMap((t, i) =>
+    (t.wing ?? 0) === wing ? [shape(t, s.fleet.active[i], i)] : [],
+  );
   const stops: Stop[] = [12, 14, 16].map((c) => ({
     cell: tile(c, 0),
     index: -1,
     angle: Math.PI,
   }));
-  const seats: Stop[] = [];
+  const seats: Stop[] = [],
+    occupied = new Set<number>(),
+    approaches = new Set<number>();
   for (const b of tanks) {
-    if (s.exhibits[b.index].residents.length) {
-      if (sample)
-        for (const r of [3, 5, 7])
-          stops.push({
-            cell: tile(b.index ? 20 : 9, r),
-            index: b.index,
-            angle: b.index ? Math.PI / 2 : -Math.PI / 2,
-          });
-      else
-        for (const offset of [-1, 0, 1])
-          stops.push({
-            cell: tile(s.tanks[b.index].col + offset, s.tanks[b.index].row + 1),
-            index: b.index,
-            angle: Math.PI + offset * 0.42,
-          });
+    const t = s.tanks[b.index];
+    checkFloor(t, b.asset, last, 0, occupied, blocked);
+    for (const col of visits(t, b.asset)) {
+      const cell = tile(col, t.row + 1);
+      if (approaches.has(cell)) throw Error("观赏点重叠，请错开展缸");
+      approaches.add(cell);
+      if (s.exhibits[b.index].residents.length)
+        stops.push({
+          cell,
+          index: b.index,
+          angle: Math.PI + (col - t.col) * 0.142,
+        });
     }
-    for (let r = 0; r <= last; r++)
-      for (let c = 0; c < 29; c++)
-        if (
-          Math.abs(X(c) - b.x) < b.w / 2 + 0.36 &&
-          Math.abs(Z(r) - b.z) < b.d / 2 + 0.36
-        )
-          blocked.add(tile(c, r));
   }
+  for (const cell of occupied) blocked.add(cell);
   for (const side of [-1, 1]) {
     const c = 14 + side * 9;
     seats.push({
@@ -81,9 +61,6 @@ export function layout(s: Collection, sample: boolean) {
         angle: 0,
         seat: { x: X(a.col), z: Z(a.row) },
       });
-  if (sample)
-    for (let r = 0; r <= last; r++)
-      for (let c = 0; c < 29; c++) if (c < 3 || c > 25) blocked.add(tile(c, r));
   const entrance = tile(12, last),
     exit = tile(18, last);
   function route(start: number, end: number, avoid?: Set<number>) {
@@ -113,11 +90,12 @@ export function layout(s: Collection, sample: boolean) {
   }
   const unreachable = [
     exit,
+    ...approaches,
     ...stops.map((p) => p.cell),
     ...seats.map((p) => p.cell),
   ].filter((cell) => !route(entrance, cell));
   if (unreachable.length)
-    throw Error("展厅 " + (wing + 1) + " 通道被阻断，请检查原版布局");
+    throw Error("展厅 " + (wing + 1) + " 通道被阻断，请避开观赏点与座位");
   return {
     tanks,
     seats,
