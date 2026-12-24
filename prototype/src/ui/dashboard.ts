@@ -1,5 +1,5 @@
 import { wings, wingCount } from "../../../src/ranks";
-import { capacity } from "../../../src/expansion";
+import { limit, types } from "../tanks/catalog";
 import { kinds, morphName, accents, morphOf } from "../../../src/catalog";
 import {
   Store,
@@ -175,7 +175,11 @@ export function dashboard(
     }
     selected = i;
     show(
-      s.tankIds[i] + "   " + wings[wing].tank + "   Lv." + s.tanks[i].level,
+      s.tankIds[i] +
+        "   " +
+        types[s.fleet.active[i].spec].name +
+        "   Lv." +
+        s.tanks[i].level,
       "tank",
     );
     focus(i);
@@ -184,7 +188,7 @@ export function dashboard(
       "居民 " +
         e.residents.length +
         " / " +
-        capacity(s.tanks[i], s.rank) +
+        limit(s.fleet.active[i], s.rank) +
         "     造景 " +
         e.decor.length +
         " 件",

@@ -1,3 +1,4 @@
+import { casing } from "../tanks/art";
 import { modelOf, portraits, ornaments } from "./collection";
 import type { Business } from "../simulation/business";
 import * as T from "three";
@@ -8,12 +9,21 @@ import { forms } from "../species";
 import { skin } from "../material";
 
 type Display = Omit<Business["floor"]["tanks"][number], "asset">;
-function pane(b: Display, front: boolean) {
+function pane(
+  b: Display & { asset?: Business["floor"]["tanks"][number]["asset"] },
+  front: boolean,
+) {
   const round = b.focus === 5;
   const m = new T.Mesh(
     round ? new T.CylinderGeometry(0.5, 0.5, 1, 56) : new T.BoxGeometry(),
     new T.ShaderMaterial({
-      uniforms: { ...shared, day, kind: { value: b.focus } },
+      uniforms: {
+        ...shared,
+        day,
+        kind: { value: b.focus },
+        tier: { value: b.asset?.level ?? 3 },
+        lamp: { value: b.asset?.light ?? 0 },
+      },
       side: front ? T.FrontSide : T.BackSide,
       transparent: front,
       depthWrite: !front,
@@ -21,7 +31,7 @@ function pane(b: Display, front: boolean) {
       fragmentShader:
         waterLib +
         `
- varying vec3 P,L,N;uniform float day,kind;
+ varying vec3 P,L,N;uniform float day,kind,lamp,tier;
  void main(){
  vec3 V=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
  float fres=pow(1.-abs(dot(V,normalize(N))),3.);
@@ -31,6 +41,13 @@ function pane(b: Display, front: boolean) {
  float rays=texture2D(waves,vec2(u*.047+clock*.006,.43+clock*.003)).g;
  vec3 deepC=kind==5.?vec3(.12,.035,.37):vec3(.008,.085,.26);
  vec3 surf=kind==5.?vec3(.64,.41,1.):kind==2.?vec3(.09,1.,.77):vec3(.03,.92,1.);
+ if(kind==5.&&lamp>0.)surf=lamp==1.?vec3(.21,.88,1.):vec3(1.,.58,.15);
+ if(kind!=5.&&kind!=1.){
+ if(tier==1.)surf=vec3(.16,.72,.79);
+ if(tier==2.)surf=vec3(.11,.84,1.);
+ if(tier==4.){surf=vec3(.23,.68,1.);deepC=vec3(.06,.04,.26);}
+ if(tier==5.){surf=mix(vec3(.17,1.,1.),vec3(.91,.56,1.),.5+.45*sin(u*1.42+clock*.67));deepC=vec3(.14,.07,.38);}
+ }
  vec3 water=mix(deepC,surf,h*h*.92)+surf*(.09*ca+.68*rays*rays*h);
  #ifdef BACK_WALL
  gl_FragColor=vec4(water,1.);
@@ -42,6 +59,7 @@ function pane(b: Display, front: boolean) {
  float edge=kind==5.?0.:smoothstep(.486,.5,min(abs(L.x),abs(L.z)));
  float flare=pow(max(0.,dot(normalize(N),normalize(vec3(-.58,0.,.81)))),64.);
  float line=smoothstep(.973,.985,h+.009*sin(clock*1.7+u*4.));
+ if(tier>=4.)sheen+=.39*smoothstep(.95,1.,stripe)+.43*ca;
  float glint=fres*.62+edge*.42+line*.49+seam*.21+flare*.29+sheen*(.053+.11*day);
  if(abs(N.y)>.95){
  gl_FragColor=vec4(surf*.71+ca*.51+sheen*.11,.32+ca*.38);
@@ -193,8 +211,9 @@ export function exhibits(root: T.Group, sim: Business) {
       g = new Blocks();
     groups.set(b.index, world);
     root.add(world);
-    frame(g, b);
-    if (b.index < 0 || sim.sample) garden(g, b);
+    if (b.asset) casing(g, { ...b, asset: b.asset });
+    else frame(g, b);
+    if (b.index < 0 || (sim.sample && b.d > 1.9 && b.focus !== 5)) garden(g, b);
     else ornaments(g, b, sim.save.exhibits[b.index].decor);
     world.add(mesh(g));
     const coords: number[] = [];
@@ -287,22 +306,23 @@ export function exhibits(root: T.Group, sim: Business) {
           models.get(b.index)!.push(pixel(world, b, kind, i, list.length));
           return;
         }
-        const scale = sim.sample
-          ? jelly
-            ? 0.54
-            : i
-              ? 0.41
-              : 0.63
-          : jelly
-            ? 0.39
-            : 0.305;
+        const scale =
+          sim.sample && b.w > 3
+            ? jelly
+              ? 0.54
+              : i
+                ? 0.41
+                : 0.63
+            : jelly
+              ? 0.39
+              : 0.305;
         animal(
           model,
           scale,
           0.89 + b.h * (0.28 + (0.48 * (i + 0.5)) / list.length),
           i * 2.41,
-          b.w * (jelly ? 0.234 : 0.265),
-          b.d * 0.192,
+          (b.w / 2 - scale * 1.32) * (jelly ? 0.59 : 0.93),
+          b.d * (jelly ? 0.255 : 0.18),
           jelly ? 0.24 : 0.54,
         );
       });

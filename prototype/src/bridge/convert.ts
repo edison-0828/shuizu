@@ -1,7 +1,8 @@
+import { limit } from "../tanks/catalog";
 import { checkFloor } from "../tanks/geometry";
 import { type Installed, install } from "../tanks/catalog";
 import { upgradeCatalog } from "../../../src/life/migration";
-import { capacity, extensions } from "../../../src/expansion";
+import { extensions } from "../../../src/expansion";
 import { wingCount } from "../../../src/ranks";
 import { footprint } from "../../../src/interior";
 
@@ -138,7 +139,7 @@ export function convert(raw: string | null, sample = false) {
         e.uids.length <= e.residents.length,
       id + " 个体条目数量异常",
     );
-    if (e.residents.length > capacity(t, s.rank))
+    if (e.residents.length > limit(s.fleet.active[i], s.rank))
       notes.push(id + " 超容，已完整保留");
     e.residents.forEach((kind, j) => {
       const uid = e.uids![j],

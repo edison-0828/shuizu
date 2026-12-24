@@ -6,13 +6,18 @@ import type { Ornament } from "../../../src/exhibits";
 import { Blocks } from "./solids";
 import { sin, cos, type P } from "../geometry";
 import type { Floor } from "../simulation/map";
-type Basin = Floor["tanks"][number];
+type Basin = Omit<Floor["tanks"][number], "asset">;
 export const modelOf = (k: number) =>
   k === 0 ? 2 : k === 1 ? 3 : k === 24 ? 4 : k === 33 ? 5 : 0;
 export function ornaments(g: Blocks, b: Basin, decor: Ornament[]) {
   for (const d of decor) {
-    const x = b.x + (d.x - 0.5) * (b.w - 0.45),
-      z = b.z + (d.y - 0.71) * b.d * 2.2,
+    const u = Math.max(-0.5, Math.min(0.5, d.x - 0.5)),
+      x = b.x + u * (b.w - 0.65),
+      z =
+        b.z +
+        Math.max(-0.45, Math.min(0.45, (d.y - 0.71) * 2.6)) *
+          (b.d - 0.68) *
+          (b.focus === 5 ? Math.sqrt(1 - 4 * u * u) : 1),
       h = d.size * 0.45;
     if (d.kind % 3 === 2) {
       g.oval(

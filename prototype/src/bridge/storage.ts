@@ -15,10 +15,10 @@ function example() {
       rank: 1,
       wide: true,
       catalogSize: 48,
-      coins: 36,
+      coins: 520,
       stock: Array(192).fill(0),
       tanks: [
-        { col: 5, row: 6, level: 3 },
+        { col: 5, row: 6, level: 1 },
         { col: 23, row: 6, level: 3 },
       ],
       exhibits: [

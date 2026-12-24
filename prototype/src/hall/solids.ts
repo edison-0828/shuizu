@@ -70,6 +70,7 @@ float pool=exp(-abs(P.z+2.9)*.65)+exp(-abs(abs(P.x)-6.9)*.7-abs(P.z-2.)*.36);
 col+=vec3(.03,.19,.23)*pool*(1.-.62*day);
 if(detail.x==1.)col=tint;
 if(detail.x==2.)col=tint*(.76+.24*lit)+vec3(.01,.09,.12)*(1.+sin(P.x*6.+clock));
+if(detail.x==9.)col=tint*(.83+.17*sin(P.x*4.+P.z*3.-clock*2.))+vec3(.28)*pow(max(0.,cos(P.x*3.+P.z-clock*1.6)),10.);
 if(detail.x==3.)col+=vec3(.38,.32,.2)*pow(1.-abs(dot(N,V)),3.)+vec3(.17,.1,.04);
 gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`,
